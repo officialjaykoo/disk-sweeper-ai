@@ -1,0 +1,194 @@
+//! User settings (data\settings.json) and the "don't show again" list (data\excluded.json).
+use crate::safety::norm;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+/// Languages with full translations. Future ones are listed in the README.
+pub const LANGS: &[(&str, &str)] = &[("ko", "한국어"), ("en", "English")];
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Settings {
+    /// "ko" or "en"; empty = follow the Windows UI language.
+    #[serde(default)]
+    pub lang: String,
+    /// Ask once at startup to restart as administrator.
+    #[serde(default = "yes")]
+    pub ask_admin: bool,
+    #[serde(default = "haiku")]
+    pub model: String,
+}
+
+fn yes() -> bool {
+    true
+}
+fn haiku() -> String {
+    "haiku".into()
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { lang: String::new(), ask_admin: true, model: haiku() }
+    }
+}
+
+fn dir() -> PathBuf {
+    crate::util::data_dir().join("data")
+}
+
+fn write_json<T: Serialize>(name: &str, v: &T) {
+    let _ = std::fs::create_dir_all(dir());
+    if let Ok(s) = serde_json::to_string_pretty(v) {
+        let _ = std::fs::write(dir().join(name), s);
+    }
+}
+
+impl Settings {
+    pub fn load() -> Settings {
+        std::fs::read_to_string(dir().join("settings.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+    pub fn save(&self) {
+        write_json("settings.json", self);
+    }
+    /// The language actually used: the saved choice, else the Windows UI language.
+    pub fn effective_lang(&self) -> &'static str {
+        match self.lang.as_str() {
+            "ko" => "ko",
+            "en" => "en",
+            _ => windows_ui_lang(),
+        }
+    }
+}
+
+/// Korean if the Windows display language is Korean, English otherwise.
+pub fn windows_ui_lang() -> &'static str {
+    let id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+    if id & 0x3ff == 0x12 {
+        "ko"
+    } else {
+        "en"
+    }
+}
+
+pub fn apply_lang(lang: &str) {
+    rust_i18n::set_locale(lang);
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Excluded {
+    pub path: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub at: String,
+}
+
+/// Items J never wants to see again (matched by the item's key path, case-insensitive).
+#[derive(Default)]
+pub struct ExcludeList {
+    pub items: Vec<Excluded>,
+}
+
+impl ExcludeList {
+    pub fn load() -> ExcludeList {
+        let items = std::fs::read_to_string(dir().join("excluded.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        ExcludeList { items }
+    }
+    fn save(&self) {
+        write_json("excluded.json", &self.items);
+    }
+    pub fn keys(&self) -> HashSet<String> {
+        self.items.iter().map(|e| norm(&e.path)).collect()
+    }
+    pub fn add(&mut self, path: &str, title: &str) {
+        if self.items.iter().any(|e| norm(&e.path) == norm(path)) {
+            return;
+        }
+        let at = chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
+        self.items.push(Excluded { path: path.to_string(), title: title.to_string(), at });
+        self.save();
+    }
+    pub fn remove(&mut self, path: &str) {
+        self.items.retain(|e| norm(&e.path) != norm(path));
+        self.save();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    const SOURCES: &[&str] = &[
+        include_str!("app.rs"),
+        include_str!("stages.rs"),
+        include_str!("delete.rs"),
+        include_str!("bcu.rs"),
+        include_str!("winclean.rs"),
+        include_str!("ai.rs"),
+        include_str!("main.rs"),
+        include_str!("settings.rs"),
+        include_str!("scan.rs"),
+    ];
+
+    fn yml() -> BTreeMap<String, BTreeMap<String, String>> {
+        let mut out: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        let mut key = String::new();
+        for line in include_str!("../locales/app.yml").lines() {
+            if line.starts_with('#') || line.starts_with('_') || line.trim().is_empty() {
+                continue;
+            }
+            if !line.starts_with(' ') {
+                key = line.trim_end_matches(':').to_string();
+            } else if let Some((lang, text)) = line.trim().split_once(": ") {
+                out.entry(key.clone()).or_default().insert(lang.to_string(), text.to_string());
+            }
+        }
+        out
+    }
+
+    fn placeholders(s: &str) -> BTreeSet<String> {
+        s.split("%{").skip(1).filter_map(|p| p.split_once('}').map(|(k, _)| k.to_string())).collect()
+    }
+
+    #[test]
+    fn every_key_translated() {
+        let y = yml();
+        let mut used = BTreeSet::new();
+        for src in SOURCES {
+            for (i, _) in src.match_indices("tr!(") {
+                // `tr!(` itself, not the end of e.g. `include_str!(`
+                if src[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                    continue;
+                }
+                let p = src[i + 4..].trim_start();
+                if let Some(rest) = p.strip_prefix('"') {
+                    if let Some(end) = rest.find('"') {
+                        let k = &rest[..end];
+                        if k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.') {
+                            used.insert(k.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        assert!(used.len() > 200, "only {} keys found", used.len());
+        for k in &used {
+            let e = y.get(k).unwrap_or_else(|| panic!("missing key {k}"));
+            let (en, ko) = (e.get("en").unwrap_or_else(|| panic!("{k}: no en")), e.get("ko").unwrap_or_else(|| panic!("{k}: no ko")));
+            assert_eq!(placeholders(en), placeholders(ko), "{k}: placeholders differ");
+        }
+        for k in y.keys() {
+            assert!(used.contains(k), "unused key {k}");
+        }
+    }
+
+    #[test]
+    fn switching_language() {
+        rust_i18n::set_locale("ko");
+        assert_eq!(tr!("verdict.hold"), "보류");
+        assert_eq!(tr!("why.build_old", days = 40), "다시 빌드할 수 있습니다. 마지막 빌드는 40일 전입니다.");
+        rust_i18n::set_locale("en");
+        assert_eq!(tr!("verdict.hold"), "hold");
+        assert!(tr!("why.conflict_ai_delete", ai = "cache").contains("(cache)"));
+    }
+}

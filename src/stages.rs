@@ -1,6 +1,8 @@
 //! Cleanup plan: Stage 0 (standard cleanup), 1 (AppData), 2 (profile tool folders),
 //! 3 (project build output), plus information-only items and tier (b) Windows actions.
 //! Rules and the reference list decide first; AI is only asked about unclear or conflicting items.
+//! Every reason shown to the user is one plain sentence in the UI language (technical detail
+//! goes to `match_info`, shown on hover).
 use crate::ai::{AiState, Verdict};
 use crate::bcu::{self, Level};
 use crate::env::EnvInfo;
@@ -14,12 +16,23 @@ use std::collections::{HashMap, HashSet};
 const MB: u64 = 1024 * 1024;
 const DAY: u32 = 86400;
 
-pub const STAGES: [(&str, &str); 4] = [
-    ("Stage 0 · Standard cleanup", "Recycle Bin, temp, browser caches, thumbnails, crash dumps, old logs, Windows temp/update files. Rules only, permanent delete."),
-    ("Stage 1 · AppData", "Leftovers of uninstalled programs in AppData (Local/Roaming/LocalLow), and only the cache parts of programs still installed. To the Recycle Bin."),
-    ("Stage 2 · Profile tool folders", "Folders directly in your user profile (.cargo, .npm, .cache, .gradle…): whole folder if the tool is gone, otherwise only its caches. To the Recycle Bin."),
-    ("Stage 3 · Project build output", "Rust target, node_modules, Python venvs and __pycache__ anywhere on C:. Rebuildable, permanent delete."),
-];
+pub fn stage_title(s: u8) -> String {
+    match s {
+        0 => tr!("stage.0.title"),
+        1 => tr!("stage.1.title"),
+        2 => tr!("stage.2.title"),
+        _ => tr!("stage.3.title"),
+    }
+}
+
+pub fn stage_desc(s: u8) -> String {
+    match s {
+        0 => tr!("stage.0.desc"),
+        1 => tr!("stage.1.desc"),
+        2 => tr!("stage.2.desc"),
+        _ => tr!("stage.3.desc"),
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -29,11 +42,11 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Mode::Permanent => "permanent",
-            Mode::Recycle => "Recycle Bin",
-            Mode::EmptyRecycleBin => "empty Recycle Bin",
+            Mode::Permanent => tr!("mode.permanent"),
+            Mode::Recycle => tr!("mode.recycle"),
+            Mode::EmptyRecycleBin => tr!("mode.empty_bin"),
         }
     }
 }
@@ -49,6 +62,7 @@ pub struct Target {
 #[derive(Clone, Debug)]
 pub struct Rule {
     pub verdict: Verdict,
+    /// One plain sentence in the UI language.
     pub reason: String,
     /// true: rules are confident, AI is not asked.
     pub sure: bool,
@@ -57,7 +71,7 @@ pub struct Rule {
 #[derive(Clone)]
 pub struct Candidate {
     pub stage: u8,
-    /// Representative path: AI cache key and reference-list key.
+    /// Representative path: AI cache key, reference-list key and exclude-list key.
     pub key: String,
     pub title: String,
     pub category: String,
@@ -84,21 +98,26 @@ impl Candidate {
         self.user.is_none() && !self.rule.sure
     }
 
-    /// Final verdict: J's recorded decision > confident rules > rules+AI (disagreement = hold).
+    /// Final verdict and a one-line plain reason:
+    /// J's recorded decision > confident rules > rules + AI (disagreement = hold).
     pub fn verdict(&self) -> (Verdict, String) {
         if let Some(u) = self.user {
-            return (u, format!("your earlier decision ({})", u.as_str()));
+            return (u, if u == Verdict::Keep { tr!("why.user_keep") } else { tr!("why.user_delete") });
         }
         if self.rule.sure {
             return (self.rule.verdict, self.rule.reason.clone());
         }
         match &self.ai {
-            AiState::Done { verdict, reason, .. } if *verdict == self.rule.verdict => (*verdict, format!("{reason} (rules agree)")),
-            AiState::Done { verdict, reason, .. } => (
-                Verdict::Hold,
-                format!("rules: {} — {} | AI: {} — {}", self.rule.verdict.as_str(), self.rule.reason, verdict.as_str(), reason),
-            ),
-            _ => (self.rule.verdict, format!("{} (unclear; AI not asked yet)", self.rule.reason)),
+            AiState::Done { verdict, reason, .. } if *verdict == self.rule.verdict => (*verdict, reason.clone()),
+            AiState::Done { verdict, reason, .. } => {
+                let why = match (self.rule.verdict, verdict) {
+                    (_, Verdict::Delete) => tr!("why.conflict_ai_delete", ai = reason),
+                    (Verdict::Delete, _) => tr!("why.conflict_ai_careful", ai = reason),
+                    _ => tr!("why.conflict_ai_keep", ai = reason),
+                };
+                (Verdict::Hold, why)
+            }
+            _ => (self.rule.verdict, format!("{} {}", self.rule.reason, tr!("why.not_asked"))),
         }
     }
 
@@ -128,12 +147,15 @@ pub struct Plan {
     pub info: Vec<InfoItem>,
     pub tier_b: TierB,
     pub build_ms: u128,
+    /// Items left out because J chose "don't show again".
+    pub hidden: usize,
 }
 
 struct B<'a> {
     tree: &'a Tree,
     env: &'a EnvInfo,
     reference: &'a Reference,
+    excluded: &'a HashSet<String>,
     admin: bool,
     now: u32,
     out: Vec<Candidate>,
@@ -141,6 +163,7 @@ struct B<'a> {
     taken: HashSet<String>,
     anc: HashSet<String>,
     path_dirs: Vec<std::path::PathBuf>,
+    hidden: usize,
 }
 
 fn ancestors(n: &str) -> impl Iterator<Item = &str> {
@@ -217,12 +240,17 @@ impl<'a> B<'a> {
                 c.mtime = mtime;
             }
             if denied && c.needs_admin && !self.admin {
-                c.match_info = format!("{} — size not readable without administrator rights", c.match_info);
+                c.match_info = format!("{} {}", c.match_info, tr!("info.denied_without_admin"));
             }
         }
+        // Claimed even when hidden, so a parent folder is not offered in its place.
         for t in &c.targets {
             let p = t.path.clone();
             self.take(&p);
+        }
+        if self.excluded.contains(&norm(&c.key)) {
+            self.hidden += 1;
+            return false;
         }
         c.user = self.reference.user_decision(&c.key);
         if c.needs_admin && !self.admin {
@@ -232,12 +260,13 @@ impl<'a> B<'a> {
         true
     }
 
-    fn cand(&self, stage: u8, key: &str, category: &str, owner: &str, targets: Vec<Target>, rule: Rule, mode: Mode) -> Candidate {
+    #[allow(clippy::too_many_arguments)]
+    fn cand(&self, stage: u8, key: &str, category: String, owner: &str, targets: Vec<Target>, rule: Rule, mode: Mode) -> Candidate {
         Candidate {
             stage,
             key: key.to_string(),
             title: key.to_string(),
-            category: category.to_string(),
+            category,
             owner: owner.to_string(),
             targets,
             size: 0,
@@ -264,15 +293,15 @@ impl<'a> B<'a> {
                 continue;
             }
             if let Some(d) = self.env.devtools.iter().find(|d| d.name.eq_ignore_ascii_case(&t)) {
-                return Some(format!("{} on PATH", d.path));
+                return Some(tr!("info.on_path", path = d.path));
             }
             if t.len() >= 4 {
                 if let Some(p) = self.env.programs.iter().find(|p| p.name.to_lowercase().contains(&t)) {
-                    return Some(format!("installed: {}", p.name));
+                    return Some(tr!("info.installed", name = p.name));
                 }
             }
             if self.env.processes.contains(&t) {
-                return Some(format!("{t} is running"));
+                return Some(tr!("info.running", name = t));
             }
             if !t.contains(' ') && !t.contains('\\') {
                 for d in &self.path_dirs {
@@ -280,7 +309,7 @@ impl<'a> B<'a> {
                         let f = d.join(format!("{t}{ext}"));
                         // 0-byte WindowsApps aliases are stubs, not installs
                         if std::fs::metadata(&f).is_ok_and(|m| m.len() > 0) {
-                            return Some(format!("{} on PATH", f.display()));
+                            return Some(tr!("info.on_path", path = f.display()));
                         }
                     }
                 }
@@ -289,9 +318,13 @@ impl<'a> B<'a> {
         None
     }
 
-    fn add_info(&mut self, path: String, size: u64, mtime: u32, category: &str, note: &str) {
+    fn add_info(&mut self, path: String, size: u64, mtime: u32, category: String, note: String) {
         self.take(&path);
-        self.info.push(InfoItem { path, size, mtime, category: category.into(), note: note.into() });
+        if self.excluded.contains(&norm(&path)) {
+            self.hidden += 1;
+            return;
+        }
+        self.info.push(InfoItem { path, size, mtime, category, note });
     }
 }
 
@@ -319,7 +352,8 @@ const NEVER_LEFTOVER: &[&str] = &[
     "installer", "winsxs", "windowsapps", "directx", "directxredist", "packages", "comms", "connecteddevicesplatform",
     "d3dscache", "crashdumps", "history", "virtualstore", "publishers", "placeholdertilelogofolder", "iconcache",
     "elevateddiagnostics", "identities", "low", "fontcache", "squirreltemp", "peerdistrepub", "applicationdata",
-    "microsoftedge", "packagecache", "nvidia", "nvidiacorporation", "intel", "amd", "realtek", "sun", "oracle", "programdata",
+    "microsoftedge", "packagecache", "nvidia", "nvidiacorporation", "intel", "amd", "realtek", "sun", "oracle",
+    "programdata",
 ];
 
 const CACHE_DIR_NAMES: &[&str] = &[
@@ -330,12 +364,13 @@ const CACHE_DIR_NAMES: &[&str] = &[
 
 const EXECUTABLE_EXTS: &[&str] = &[".exe", ".dll", ".msi", ".bat", ".cmd", ".com", ".scr", ".sys"];
 
-pub fn build(tree: &Tree, env: &EnvInfo, reference: &Reference, recycle_bin: u64, admin: bool) -> Plan {
+pub fn build(tree: &Tree, env: &EnvInfo, reference: &Reference, excluded: &HashSet<String>, recycle_bin: u64, admin: bool) -> Plan {
     let t0 = std::time::Instant::now();
     let mut b = B {
         tree,
         env,
         reference,
+        excluded,
         admin,
         now: now_unix(),
         out: Vec::new(),
@@ -343,6 +378,7 @@ pub fn build(tree: &Tree, env: &EnvInfo, reference: &Reference, recycle_bin: u64
         taken: HashSet::new(),
         anc: HashSet::new(),
         path_dirs: std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default(),
+        hidden: 0,
     };
     let home = env_dir("USERPROFILE");
     let local = env_dir("LOCALAPPDATA");
@@ -350,7 +386,7 @@ pub fn build(tree: &Tree, env: &EnvInfo, reference: &Reference, recycle_bin: u64
     let locallow = format!(r"{home}\AppData\LocalLow");
 
     info_items(&mut b, &home);
-    stage0(&mut b, &home, &local, recycle_bin);
+    stage0(&mut b, &home, &local, &roaming, recycle_bin);
     stage3(&mut b, &home);
     stage1(&mut b, &[local.clone(), roaming.clone(), locallow]);
     stage2(&mut b, &home);
@@ -371,25 +407,25 @@ pub fn build(tree: &Tree, env: &EnvInfo, reference: &Reference, recycle_bin: u64
         windows_bt: tree.find(r"C:\$WINDOWS.~BT").map(|n| tree.node(n).size).unwrap_or(0),
         hiberfil: file_size(r"C:\hiberfil.sys"),
     };
-    Plan { cands, info, tier_b, build_ms: t0.elapsed().as_millis() }
+    Plan { cands, info, tier_b, build_ms: t0.elapsed().as_millis(), hidden: b.hidden }
 }
 
 fn info_items(b: &mut B, home: &str) {
     let tree = b.tree;
     let old = b.now.saturating_sub(30 * DAY);
-    let mut found = Vec::new();
+    let mut found: Vec<(u32, String, String)> = Vec::new();
     for i in 1..tree.nodes.len() as u32 {
         let nd = tree.node(i);
         if !nd.is_dir && nd.size >= 100 * MB {
             let l = tree.name(i).to_lowercase();
             if l.ends_with(".vhdx") || l.ends_with(".vhd") {
-                found.push((i, "WSL / Docker virtual disk", "use `wsl --unregister`, Docker prune or compact — never delete the file directly"));
+                found.push((i, tr!("cat.vhdx"), tr!("note.vhdx")));
             }
         }
     }
     for (_, n) in b.reference.resolve(tree, None, &["model"]) {
         if tree.node(n).size >= MB {
-            found.push((n, "Model weights", "downloaded AI models; delete from the tool that downloaded them (e.g. `ollama rm`, huggingface-cli)"));
+            found.push((n, tr!("cat.models"), tr!("note.models")));
         }
     }
     if let Some(dl) = tree.find(&format!(r"{home}\Downloads")) {
@@ -403,7 +439,7 @@ fn info_items(b: &mut B, home: &str) {
                         stack.push((c, depth + 1));
                     }
                 } else if nd.size >= 20 * MB && nd.mtime < old && exts.iter().any(|e| tree.name(c).to_lowercase().ends_with(e)) {
-                    found.push((c, "Old installer in Downloads", "installer older than 30 days; delete it yourself if you no longer need it"));
+                    found.push((c, tr!("cat.installer"), tr!("note.installer")));
                 }
             }
         }
@@ -416,18 +452,19 @@ fn info_items(b: &mut B, home: &str) {
     }
 }
 
-fn stage0(b: &mut B, home: &str, local: &str, recycle_bin: u64) {
-    // Recycle Bin
+fn stage0(b: &mut B, home: &str, local: &str, roaming: &str, recycle_bin: u64) {
+    let win = tr!("owner.windows");
     if recycle_bin > 0 {
-        let mut c = b.cand(0, "Recycle Bin (C:)", "Recycle Bin", "Windows", vec![], sure(Verdict::Delete, "files you already deleted"), Mode::EmptyRecycleBin);
+        let mut c = b.cand(0, &tr!("title.recycle_bin"), tr!("cat.recycle_bin"), &win, vec![], sure(Verdict::Delete, tr!("why.recycle_bin")), Mode::EmptyRecycleBin);
         c.size = recycle_bin;
-        b.out.push(c);
+        if b.excluded.contains(&norm(&c.key)) {
+            b.hidden += 1;
+        } else {
+            b.out.push(c);
+        }
     }
     let temp = std::env::var("TEMP").map(|t| t.trim_end_matches('\\').to_string()).unwrap_or(format!(r"{local}\Temp"));
-    b.push(
-        b.cand(0, &temp, "User temp files", "Windows", vec![t_contents(&temp)], sure(Verdict::Delete, "temporary files; files in use are skipped"), Mode::Permanent),
-        MB,
-    );
+    b.push(b.cand(0, &temp, tr!("cat.user_temp"), &win, vec![t_contents(&temp)], sure(Verdict::Delete, tr!("why.user_temp")), Mode::Permanent), MB);
     // Browser caches: Cache, Code Cache, GPUCache only (never cookies, passwords, history, profiles)
     for (browser, ud) in [
         ("Microsoft Edge", format!(r"{local}\Microsoft\Edge\User Data")),
@@ -445,8 +482,7 @@ fn stage0(b: &mut B, home: &str, local: &str, recycle_bin: u64) {
                 }
             }
         }
-        let c = b.cand(0, &ud, &format!("{browser} cache"), browser, targets, sure(Verdict::Delete, "browser cache only (Cache, Code Cache, GPUCache); logins and history untouched"), Mode::Permanent);
-        let mut c = c;
+        let mut c = b.cand(0, &ud, tr!("cat.browser_cache", browser = browser), browser, targets, sure(Verdict::Delete, tr!("why.browser_cache")), Mode::Permanent);
         c.title = format!(r"{ud}\…\{{Cache, Code Cache, GPUCache}}");
         b.push(c, MB);
     }
@@ -459,23 +495,23 @@ fn stage0(b: &mut B, home: &str, local: &str, recycle_bin: u64) {
             .filter(|&&p| b.tree.child_named(p, "cache2").is_some())
             .map(|&p| t_contents(format!(r"{ff}\{}\cache2", b.tree.name(p))))
             .collect();
-        let mut c = b.cand(0, &ff, "Firefox cache", "Mozilla Firefox", targets, sure(Verdict::Delete, "browser cache only (cache2)"), Mode::Permanent);
+        let mut c = b.cand(0, &ff, tr!("cat.browser_cache", browser = "Firefox"), "Mozilla Firefox", targets, sure(Verdict::Delete, tr!("why.browser_cache")), Mode::Permanent);
         c.title = format!(r"{ff}\*\cache2");
         b.push(c, MB);
     }
     let explorer = format!(r"{local}\Microsoft\Windows\Explorer");
-    let mut c = b.cand(0, &explorer, "Thumbnail cache", "Windows Explorer", vec![t_filter(&explorer, Filter::Names(vec!["thumbcache_*.db".into()]))], sure(Verdict::Delete, "Explorer rebuilds thumbnails; files in use are skipped"), Mode::Permanent);
+    let mut c = b.cand(0, &explorer, tr!("cat.thumbs"), "Windows Explorer", vec![t_filter(&explorer, Filter::Names(vec!["thumbcache_*.db".into()]))], sure(Verdict::Delete, tr!("why.thumbs")), Mode::Permanent);
     c.title = format!(r"{explorer}\thumbcache_*.db");
     b.push(c, MB);
     let dumps = format!(r"{local}\CrashDumps");
     b.push(
-        b.cand(0, &dumps, "Crash dumps", "Windows Error Reporting", vec![t_contents(&dumps), t_contents(format!(r"{local}\Microsoft\Windows\WER"))], sure(Verdict::Delete, "crash dumps / error reports of apps"), Mode::Permanent),
+        b.cand(0, &dumps, tr!("cat.crash_dumps"), &win, vec![t_contents(&dumps), t_contents(format!(r"{local}\Microsoft\Windows\WER"))], sure(Verdict::Delete, tr!("why.crash_dumps")), Mode::Permanent),
         MB,
     );
     // Old logs: log folders in AppData, files older than 30 days
     let log_filter = Filter::OlderThan { days: 30, exts: vec![".log".into(), ".etl".into()] };
     let mut log_targets = Vec::new();
-    for root in [local.to_string(), crate::util::env_dir("APPDATA")] {
+    for root in [local.to_string(), roaming.to_string()] {
         let Some(rn) = b.tree.find(&root) else { continue };
         let mut stack = vec![(rn, 0)];
         while let Some((d, depth)) = stack.pop() {
@@ -495,39 +531,44 @@ fn stage0(b: &mut B, home: &str, local: &str, recycle_bin: u64) {
             }
         }
     }
-    let mut c = b.cand(0, &format!(r"{local}\…\logs"), "Old logs (>30 days)", "various apps", log_targets, sure(Verdict::Delete, ".log/.etl files older than 30 days in app log folders"), Mode::Permanent);
-    c.title = format!(r"AppData\…\log(s)\*.log, *.etl older than 30 days");
+    let mut c = b.cand(0, &format!(r"{local}\…\logs"), tr!("cat.old_logs"), &tr!("owner.various"), log_targets, sure(Verdict::Delete, tr!("why.old_logs")), Mode::Permanent);
+    c.title = tr!("title.old_logs");
     b.push(c, MB);
     // Unfinished downloads (czkawka temporary-file extensions)
     let dl = format!(r"{home}\Downloads");
     let exts: Vec<String> = b.reference.doc.temp_extensions.iter().filter(|e| matches!(e.as_str(), ".crdownload" | ".part" | ".partial" | ".download")).cloned().collect();
     if !exts.is_empty() {
-        let mut c = b.cand(0, &format!(r"{dl}\*.crdownload"), "Unfinished downloads", "browsers", vec![t_filter(&dl, Filter::OlderThan { days: 7, exts: exts.clone() })], sure(Verdict::Delete, "abandoned partial downloads older than 7 days"), Mode::Permanent);
+        let mut c = b.cand(0, &format!(r"{dl}\*.crdownload"), tr!("cat.partial_dl"), &tr!("owner.browsers"), vec![t_filter(&dl, Filter::OlderThan { days: 7, exts: exts.clone() })], sure(Verdict::Delete, tr!("why.partial_dl")), Mode::Permanent);
         c.title = format!(r"{dl}\*{}", exts.join(", *"));
         b.push(c, MB);
     }
     // Windows tier (a): contents deletable (needs administrator)
-    let tier_a: &[(&str, &str, &[&str], Option<&'static str>)] = &[
-        ("Windows temp", "Windows temporary files", &[r"C:\Windows\Temp"], None),
-        ("Windows Update downloads", "already-installed update packages; Windows Update service is stopped and restarted around the delete", &[r"C:\Windows\SoftwareDistribution\Download"], Some("wuauserv")),
-        ("Delivery Optimization cache", "update files cached for sharing with other PCs", &[
-            r"C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache",
-            r"C:\Windows\SoftwareDistribution\DeliveryOptimization",
-        ], None),
-        ("Windows logs", "Windows log files (in-use logs are skipped)", &[r"C:\Windows\Logs"], None),
-        ("Windows setup logs (Panther)", "logs of past Windows setups/upgrades", &[r"C:\Windows\Panther"], None),
-        ("Minidumps", "small crash dumps", &[r"C:\Windows\Minidump"], None),
-        ("Live kernel reports", "kernel diagnostic dumps", &[r"C:\Windows\LiveKernelReports"], None),
-        ("Windows Error Reporting (all users)", "queued and archived error reports", &[r"C:\ProgramData\Microsoft\Windows\WER"], None),
+    let tier_a: Vec<(String, String, &[&str], Option<&'static str>)> = vec![
+        (tr!("cat.win_temp"), tr!("why.win_temp"), &[r"C:\Windows\Temp"], None),
+        (tr!("cat.win_update"), tr!("why.win_update"), &[r"C:\Windows\SoftwareDistribution\Download"], Some("wuauserv")),
+        (
+            tr!("cat.win_do"),
+            tr!("why.win_do"),
+            &[
+                r"C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache",
+                r"C:\Windows\SoftwareDistribution\DeliveryOptimization",
+            ],
+            None,
+        ),
+        (tr!("cat.win_logs"), tr!("why.win_logs"), &[r"C:\Windows\Logs"], None),
+        (tr!("cat.win_panther"), tr!("why.win_panther"), &[r"C:\Windows\Panther"], None),
+        (tr!("cat.win_minidump"), tr!("why.win_minidump"), &[r"C:\Windows\Minidump"], None),
+        (tr!("cat.win_lkr"), tr!("why.win_lkr"), &[r"C:\Windows\LiveKernelReports"], None),
+        (tr!("cat.win_wer"), tr!("why.win_wer"), &[r"C:\ProgramData\Microsoft\Windows\WER"], None),
     ];
     for (cat, why, paths, svc) in tier_a {
         let targets = paths.iter().map(|p| t_contents(*p)).collect();
-        let mut c = b.cand(0, paths[0], cat, "Windows", targets, sure(Verdict::Delete, *why), Mode::Permanent);
+        let mut c = b.cand(0, paths[0], cat, &win, targets, sure(Verdict::Delete, why), Mode::Permanent);
         c.needs_admin = true;
-        c.stop_service = *svc;
+        c.stop_service = svc;
         b.push(c, MB);
     }
-    let mut c = b.cand(0, r"C:\Windows\MEMORY.DMP", "Kernel memory dump", "Windows", vec![t_all(r"C:\Windows\MEMORY.DMP")], sure(Verdict::Delete, "full memory dump from a past crash"), Mode::Permanent);
+    let mut c = b.cand(0, r"C:\Windows\MEMORY.DMP", tr!("cat.win_memdmp"), &win, vec![t_all(r"C:\Windows\MEMORY.DMP")], sure(Verdict::Delete, tr!("why.win_memdmp")), Mode::Permanent);
     c.needs_admin = true;
     b.push(c, MB);
 }
@@ -537,13 +578,10 @@ fn stage3(b: &mut B, home: &str) {
     let home_l = home.to_lowercase();
     let skip = |p: &str| -> bool {
         let l = p.to_lowercase();
-        l.contains(r"\appdata\")
-            || l.contains(r"\.git\")
-            || (l.starts_with(&format!(r"{home_l}\.")))
-            || safety().is_no_offer(&l)
+        l.contains(r"\appdata\") || l.contains(r"\.git\") || (l.starts_with(&format!(r"{home_l}\."))) || safety().is_no_offer(&l)
     };
     let mut pycache: HashMap<String, Vec<String>> = HashMap::new();
-    let mut found: Vec<(u32, &str)> = Vec::new();
+    let mut found: Vec<(u32, String)> = Vec::new();
     for i in 1..tree.nodes.len() as u32 {
         let nd = tree.node(i);
         if !nd.is_dir || nd.size < MB {
@@ -552,7 +590,7 @@ fn stage3(b: &mut B, home: &str) {
         let name = tree.name(i);
         let p = nd.parent;
         if name.eq_ignore_ascii_case("target") && tree.child_named(p, "Cargo.toml").is_some() {
-            found.push((i, "Rust target"));
+            found.push((i, tr!("cat.rust_target")));
         } else if name.eq_ignore_ascii_case("node_modules") && tree.child_named(p, "package.json").is_some() {
             let mut nested = false;
             let mut a = p;
@@ -564,10 +602,10 @@ fn stage3(b: &mut B, home: &str) {
                 a = tree.node(a).parent;
             }
             if !nested {
-                found.push((i, "node_modules"));
+                found.push((i, "node_modules".to_string()));
             }
         } else if (name.eq_ignore_ascii_case(".venv") || name.eq_ignore_ascii_case("venv")) && tree.child_named(i, "pyvenv.cfg").is_some() {
-            found.push((i, "Python venv"));
+            found.push((i, tr!("cat.venv")));
         }
     }
     // __pycache__ (any size) grouped by project root
@@ -594,22 +632,20 @@ fn stage3(b: &mut B, home: &str) {
         let project = tree.path(tree.node(n).parent);
         let last = tree.node(n).mtime;
         let age = b.now.saturating_sub(last) / DAY;
-        let rule = if age > 30 {
-            sure(Verdict::Delete, format!("rebuildable; last built {age} days ago"))
-        } else {
-            sure(Verdict::Hold, format!("active project (built {age} days ago); deleting means a full rebuild"))
-        };
+        let rule = if age > 30 { sure(Verdict::Delete, tr!("why.build_old", days = age)) } else { sure(Verdict::Hold, tr!("why.build_active", days = age)) };
         let mut c = b.cand(3, &path, kind, &project, vec![t_all(&path)], rule, Mode::Permanent);
-        c.match_info = format!("project {project}");
+        c.match_info = tr!("info.project", path = project);
         b.push(c, MB);
     }
-    for (project, dirs) in pycache {
+    let mut projects: Vec<_> = pycache.into_iter().collect();
+    projects.sort();
+    for (project, dirs) in projects {
         if skip(&project) || dirs.iter().any(|d| skip(d)) {
             continue;
         }
         let key = format!(r"{project}\**\__pycache__");
-        let mut c = b.cand(3, &key, "__pycache__", &project, dirs.into_iter().map(t_all).collect(), sure(Verdict::Delete, "Python bytecode cache; regenerated automatically"), Mode::Permanent);
-        c.match_info = format!("project {project}");
+        let mut c = b.cand(3, &key, "__pycache__".into(), &project, dirs.into_iter().map(t_all).collect(), sure(Verdict::Delete, tr!("why.pycache")), Mode::Permanent);
+        c.match_info = tr!("info.project", path = project);
         b.push(c, MB);
     }
 }
@@ -647,11 +683,36 @@ fn facts(tree: &Tree, n: u32, level: i32, parent_name: &str, now: u32) -> bcu::F
     }
 }
 
+/// Plain-words list of why an orphan folder is not a sure leftover.
+fn caution_signs(f: &bcu::Facts, ev: &bcu::Eval) -> String {
+    let mut s = Vec::new();
+    if f.has_executables {
+        s.push(tr!("sign.exe"));
+    }
+    if f.recently_modified {
+        s.push(tr!("sign.recent"));
+    }
+    if ev.reasons.iter().any(|r| r == "name_program" || r == "name_publisher") {
+        s.push(tr!("sign.name"));
+    }
+    if ev.reasons.iter().any(|r| r == "generic_name") {
+        s.push(tr!("sign.generic"));
+    }
+    if f.files > 100 {
+        s.push(tr!("sign.many"));
+    }
+    if s.is_empty() {
+        s.push(tr!("sign.unknown"));
+    }
+    s.join(", ")
+}
+
 fn stage1(b: &mut B, roots: &[String]) {
     let tree = b.tree;
     let ctx = bcu::Ctx::new(b.env);
     let mut installed: Vec<(u32, String)> = Vec::new();
     let publishers: HashSet<String> = ctx.apps.iter().map(|a| crate::env::norm_name(&a.publisher)).filter(|p| p.len() > 2).collect();
+    let not_installed = tr!("owner.not_installed");
 
     // A) known cache locations from the reference list, grouped by owner
     let prefixes: Vec<String> = roots.iter().map(|r| norm(r)).collect();
@@ -675,10 +736,10 @@ fn stage1(b: &mut B, roots: &[String]) {
         targets.dedup_by(|a, b| a.path.eq_ignore_ascii_case(&b.path));
         let (owner, src) = k.split_once('|').unwrap();
         let key = targets[0].path.clone();
-        let mut c = b.cand(1, &key, "App cache (reference list)", owner, targets, sure(Verdict::Delete, format!("known cache location ({src})")), Mode::Recycle);
+        let mut c = b.cand(1, &key, tr!("cat.app_cache_ref"), owner, targets, sure(Verdict::Delete, tr!("why.known_cache")), Mode::Recycle);
         let n = c.targets.len();
-        c.title = if n > 1 { format!("{owner}: {key}  (+{} more)", n - 1) } else { format!("{owner}: {key}") };
-        c.match_info = format!("source: {src}");
+        c.title = if n > 1 { format!("{owner}: {key}  (+{})", n - 1) } else { format!("{owner}: {key}") };
+        c.match_info = tr!("info.source", src = src);
         b.push(c, 5 * MB);
     }
 
@@ -705,10 +766,7 @@ fn stage1(b: &mut B, roots: &[String]) {
             continue;
         }
         let known = exact.filter(|e| matches!(e.kind.as_str(), "tool" | "data" | "settings" | "cache-root")).or_else(|| {
-            b.reference
-                .resolve(tree, Some(&norm(&path)), &["tool", "data", "settings"])
-                .first()
-                .map(|(i, _)| b.reference.entry(*i).clone())
+            b.reference.resolve(tree, Some(&norm(&path)), &["tool", "data", "settings"]).first().map(|(i, _)| b.reference.entry(*i).clone())
         });
         if let Some(e) = known {
             let mut terms = e.detect.clone();
@@ -716,9 +774,8 @@ fn stage1(b: &mut B, roots: &[String]) {
             match b.in_use(&terms) {
                 Some(ev) => installed.push((n, format!("{} ({ev})", e.owner))),
                 None if tree.node(n).size >= 10 * MB => {
-                    let why = format!("reference list: {} {} folder; {} not found (PATH, installed programs, processes)", e.owner, e.kind, e.owner);
-                    let mut c = b.cand(1, &path, "Leftover? (known app)", &e.owner, vec![t_all(&path)], lean(Verdict::Hold, why.clone()), Mode::Recycle);
-                    c.match_info = why;
+                    let mut c = b.cand(1, &path, tr!("cat.leftover_known"), &e.owner, vec![t_all(&path)], lean(Verdict::Hold, tr!("why.known_app_gone", owner = e.owner)), Mode::Recycle);
+                    c.match_info = tr!("info.reference_kind", owner = e.owner, kind = e.kind);
                     b.push(c, 10 * MB);
                 }
                 None => {}
@@ -740,24 +797,17 @@ fn stage1(b: &mut B, roots: &[String]) {
             installed.push((n, owner));
             continue;
         }
-        let nd = tree.node(n);
-        if nd.size < 10 * MB {
+        if tree.node(n).size < 10 * MB {
             continue;
         }
         let lvl = bcu::level(ev.junk_score);
-        let why = if ev.reasons.is_empty() { String::new() } else { format!(": {}", ev.reasons.join(", ")) };
-        let base = format!("no installed program matches (BCU orphan score {} = {:?}{why})", ev.junk_score, lvl);
-        let ref_kind = b.reference.lookup(&path).map(|e| (e.kind.clone(), e.owner.clone()));
-        let rule = match (&ref_kind, lvl) {
-            (Some((k, o)), _) if matches!(k.as_str(), "data" | "settings" | "tool") => {
-                lean(Verdict::Hold, format!("{base}; but the reference list says this is {o} {k} (conflict)"))
-            }
-            (_, Level::Good | Level::VeryGood) => sure(Verdict::Delete, format!("leftover: {base}")),
-            (_, Level::Questionable) => lean(Verdict::Delete, format!("probable leftover: {base}")),
-            (_, Level::Bad) => lean(Verdict::Hold, format!("unclear: {base}")),
+        let rule = match lvl {
+            Level::Good | Level::VeryGood => sure(Verdict::Delete, tr!("why.leftover")),
+            Level::Questionable => lean(Verdict::Delete, tr!("why.leftover_probable")),
+            Level::Bad => lean(Verdict::Hold, tr!("why.leftover_unsure", signs = caution_signs(&f, &ev))),
         };
-        let mut c = b.cand(1, &path, "Leftover?", "(not installed)", vec![t_all(&path)], rule, Mode::Recycle);
-        c.match_info = base;
+        let mut c = b.cand(1, &path, tr!("cat.leftover"), &not_installed, vec![t_all(&path)], rule, Mode::Recycle);
+        c.match_info = tr!("info.bcu", score = ev.junk_score, level = format!("{lvl:?}"), reasons = ev.reasons.join(", "));
         b.push(c, 10 * MB);
     }
 
@@ -770,8 +820,8 @@ fn stage1(b: &mut B, roots: &[String]) {
                 let pkg = fam.split('_').next().unwrap_or("").to_lowercase();
                 if !pkg.is_empty() && !b.env.appx.contains(&pkg) {
                     let path = tree.path(c);
-                    let mut cand = b.cand(1, &path, "Leftover? (Store app data)", "(not installed)", vec![t_all(&path)], sure(Verdict::Delete, format!("Store package {pkg} is not installed")), Mode::Recycle);
-                    cand.match_info = format!("no Appx package named {pkg}");
+                    let mut cand = b.cand(1, &path, tr!("cat.leftover_appx"), &not_installed, vec![t_all(&path)], sure(Verdict::Delete, tr!("why.appx_gone", pkg = pkg)), Mode::Recycle);
+                    cand.match_info = tr!("info.appx", pkg = pkg);
                     b.push(cand, 10 * MB);
                 }
             }
@@ -802,8 +852,8 @@ fn stage1(b: &mut B, roots: &[String]) {
         if targets.is_empty() {
             continue;
         }
-        let mut c = b.cand(1, &targets[0].path.clone(), "App cache (installed app)", &owner, targets, sure(Verdict::Delete, "cache folders of an installed app; it rebuilds them"), Mode::Recycle);
-        c.title = format!(r"{base}\…\cache folders");
+        let mut c = b.cand(1, &targets[0].path.clone(), tr!("cat.app_cache_installed"), &owner, targets, sure(Verdict::Delete, tr!("why.app_cache")), Mode::Recycle);
+        c.title = format!(r"{base}\…\{}", tr!("title.cache_folders"));
         b.push(c, 5 * MB);
     }
 }
@@ -842,8 +892,8 @@ fn stage2(b: &mut B, home: &str) {
                         continue;
                     }
                     let owner = ke.as_ref().map(|e| e.owner.clone()).unwrap_or_else(|| tree.name(k).to_string());
-                    let mut cand = b.cand(2, &kp, "Tool cache (~\\.cache)", &owner, vec![t_all(&kp)], sure(Verdict::Delete, "inside ~\\.cache (XDG cache folder); the tool re-creates it"), Mode::Recycle);
-                    cand.match_info = ke.map(|e| format!("reference: {}", e.source)).unwrap_or_default();
+                    let mut cand = b.cand(2, &kp, tr!("cat.xdg_cache"), &owner, vec![t_all(&kp)], sure(Verdict::Delete, tr!("why.xdg_cache")), Mode::Recycle);
+                    cand.match_info = ke.map(|e| tr!("info.source", src = e.source)).unwrap_or_default();
                     b.push(cand, 5 * MB);
                 }
             }
@@ -873,24 +923,25 @@ fn stage2(b: &mut B, home: &str) {
                             }
                         }
                         if !targets.is_empty() {
-                            let mut cand = b.cand(2, &targets[0].path.clone(), "Tool cache", &e.owner, targets, sure(Verdict::Delete, format!("cache parts of {} (in use: {evidence})", e.owner)), Mode::Recycle);
-                            cand.title = format!(r"{path}\{{cache parts}}");
+                            let mut cand = b.cand(2, &targets[0].path.clone(), tr!("cat.tool_cache"), &e.owner, targets, sure(Verdict::Delete, tr!("why.tool_cache", owner = e.owner)), Mode::Recycle);
+                            cand.title = format!(r"{path}\{{{}}}", tr!("title.cache_parts"));
+                            cand.match_info = tr!("info.in_use", evidence = evidence);
                             b.push(cand, 5 * MB);
                         }
                         for t in extra {
-                            let mut cand = b.cand(2, &t, "Rust toolchain (not default)", &e.owner, vec![t_all(&t)], sure(Verdict::Hold, "not the default toolchain; a project may still pin it"), Mode::Recycle);
-                            cand.match_info = format!("default: {}", b.env.rust_default_toolchain.clone().unwrap_or_default());
+                            let mut cand = b.cand(2, &t, tr!("cat.toolchain"), &e.owner, vec![t_all(&t)], sure(Verdict::Hold, tr!("why.toolchain")), Mode::Recycle);
+                            cand.match_info = tr!("info.default_toolchain", tc = b.env.rust_default_toolchain.clone().unwrap_or_default());
                             b.push(cand, 50 * MB);
                         }
                     }
                     None => {
                         let rule = if kind == "tool" {
-                            sure(Verdict::Delete, format!("{} not found (PATH, installed programs, running processes)", e.owner))
+                            sure(Verdict::Delete, tr!("why.tool_gone", owner = e.owner))
                         } else {
-                            lean(Verdict::Hold, format!("{} {kind} folder; {} not found", e.owner, e.owner))
+                            lean(Verdict::Hold, tr!("why.known_app_gone", owner = e.owner))
                         };
-                        let mut cand = b.cand(2, &path, "Tool folder (tool gone)", &e.owner, vec![t_all(&path)], rule, Mode::Recycle);
-                        cand.match_info = format!("reference: {} ({kind})", e.source);
+                        let mut cand = b.cand(2, &path, tr!("cat.tool_gone"), &e.owner, vec![t_all(&path)], rule, Mode::Recycle);
+                        cand.match_info = tr!("info.reference_kind", owner = e.owner, kind = kind);
                         b.push(cand, 10 * MB);
                     }
                 }
@@ -909,13 +960,13 @@ fn stage2(b: &mut B, home: &str) {
                         .map(|&k| t_contents(tree.path(k)))
                         .collect();
                     if !targets.is_empty() {
-                        let mut cand = b.cand(2, &targets[0].path.clone(), "Tool cache", &owner, targets, sure(Verdict::Delete, "cache/log folders of a tool in use"), Mode::Recycle);
+                        let mut cand = b.cand(2, &targets[0].path.clone(), tr!("cat.tool_cache"), &owner, targets, sure(Verdict::Delete, tr!("why.tool_cache", owner = owner)), Mode::Recycle);
                         cand.title = format!(r"{path}\{{cache, logs, tmp}}");
                         b.push(cand, 5 * MB);
                     }
                 } else {
-                    let mut cand = b.cand(2, &path, "Unknown tool folder", "(no tool found)", vec![t_all(&path)], lean(Verdict::Hold, format!("unknown dot-folder; no installed tool matches (BCU score {})", ev.junk_score)), Mode::Recycle);
-                    cand.match_info = "not in the reference list".into();
+                    let mut cand = b.cand(2, &path, tr!("cat.unknown_tool"), &tr!("owner.no_tool"), vec![t_all(&path)], lean(Verdict::Hold, tr!("why.unknown_dot")), Mode::Recycle);
+                    cand.match_info = tr!("info.bcu", score = ev.junk_score, level = format!("{:?}", bcu::level(ev.junk_score)), reasons = ev.reasons.join(", "));
                     b.push(cand, 10 * MB);
                 }
             }

@@ -30,7 +30,7 @@ impl Filter {
         match self {
             Filter::All => String::new(),
             Filter::Names(g) => format!(" [{}]", g.join(", ")),
-            Filter::OlderThan { days, exts } => format!(" [{} older than {days} days]", exts.join(" ")),
+            Filter::OlderThan { days, exts } => format!(" [{}]", tr!("filter.older", exts = exts.join(" "), days = days)),
         }
     }
 }
@@ -177,12 +177,12 @@ pub fn recycle(path: &str) -> Result<(), String> {
     let r = unsafe { SHFileOperationW(&mut op) };
     if r != 0 {
         return Err(match r {
-            0x20 | 0x78 => "locked or access denied (some files in use)".into(),
-            _ => format!("Shell delete failed (code 0x{r:X})"),
+            0x20 | 0x78 => tr!("del.locked_or_denied"),
+            _ => tr!("del.shell_failed", code = format!("0x{r:X}")),
         });
     }
     if op.fAnyOperationsAborted != 0 {
-        return Err("cancelled".into());
+        return Err(tr!("del.cancelled"));
     }
     Ok(())
 }
@@ -215,10 +215,10 @@ impl Official {
         match self {
             Official::StorageSettings => {
                 let ok = shell_open("ms-settings:storagesense");
-                (ok, "opened Settings > System > Storage".into())
+                (ok, tr!("official.opened_storage"))
             }
             Official::DiskCleanup => match Command::new("cleanmgr.exe").args(["/d", "C:"]).spawn() {
-                Ok(_) => (true, "opened Disk Cleanup; choose \"Clean up system files\"".into()),
+                Ok(_) => (true, tr!("official.opened_cleanmgr")),
                 Err(e) => (false, e.to_string()),
             },
             Official::DismAnalyze => run("dism.exe", &["/Online", "/Cleanup-Image", "/AnalyzeComponentStore"]),

@@ -32,9 +32,9 @@ pub fn scan(force_walk: bool) -> ScanResult {
     let mut note = None;
     let mut result = None;
     if force_walk {
-        note = Some("walk mode forced".into());
+        note = Some(tr!("scan.walk_forced"));
     } else if !crate::util::is_admin() {
-        note = Some("not elevated: using parallel walk (Run as administrator for MFT mode)".into());
+        note = Some(tr!("scan.not_admin"));
     } else {
         match crate::mft::scan_mft() {
             Ok(flat) => {
@@ -43,16 +43,12 @@ pub fn scan(force_walk: bool) -> ScanResult {
                 let listed = t.node(crate::tree::ROOT).size;
                 // Sanity check: a broken parse must never be shown as truth.
                 if t.file_count() < 1000 || listed == 0 || listed > (total - free) + (total - free) / 5 {
-                    note = Some(format!(
-                        "MFT result looked wrong ({} files, {} listed); fell back to walk",
-                        t.file_count(),
-                        crate::util::fmt_size(listed)
-                    ));
+                    note = Some(tr!("scan.mft_wrong", files = t.file_count(), listed = crate::util::fmt_size(listed)));
                 } else {
                     result = Some((t, Mode::Mft, 0));
                 }
             }
-            Err(e) => note = Some(format!("MFT read failed ({e}); fell back to walk")),
+            Err(e) => note = Some(tr!("scan.mft_failed", err = e)),
         }
     }
     let (tree, mode, errors) = result.unwrap_or_else(|| {

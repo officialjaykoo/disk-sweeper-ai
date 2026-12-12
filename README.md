@@ -5,6 +5,16 @@ C: 드라이브를 무엇이 차지하는지 빠르게 찾고, **단계(Stage 0�
 
 판정 순서: **규칙 + 참조 목록 → (애매한 것만) AI**. 내가 지우거나 체크를 해제한 항목은 기억해서 다음에 우선 적용합니다.
 
+## 언어
+
+- 현재 지원: **한국어, English**. 기본값은 Windows 표시 언어(한국어 Windows → 한국어, 그 외 → English),
+  **Settings 탭**에서 바로 바꿀 수 있고 `data\settings.json`에 저장됩니다.
+- 모든 화면 문구는 `locales/app.yml`(rust-i18n)에 있습니다. 경로·폴더 이름은 번역하지 않습니다.
+- 글꼴은 exe에 넣지 않고 실행 시 Windows 시스템 글꼴(맑은 고딕, Microsoft YaHei, Yu Gothic)을 대체 글꼴로 불러옵니다.
+- AI 판정 이유도 현재 화면 언어로 받습니다. 언어를 바꾸면 이유만 다시 받고, 캐시된 판정 자체는 바뀌지 않습니다.
+- **추후 지원 예정**: 중국어, 일본어, 스페인어, 프랑스어, 독일어, 러시아어, 브라질 포르투갈어.
+  (`locales/app.yml`에 언어 줄을 추가하고 `src/settings.rs`의 `LANGS`에 등록하면 됩니다. 키 누락은 테스트가 잡습니다.)
+
 ## 빌드
 
 ```powershell
@@ -16,14 +26,17 @@ cargo build --release
 
 ## 실행
 
-- 일반 실행: exe 더블클릭 → 병렬 디렉터리 탐색(walk) 모드
-- **MFT 모드(가장 빠름)**: exe 우클릭 → **"관리자 권한으로 실행"** (또는 앱 상단 "Restart as administrator").
+- 일반 실행: exe 더블클릭 → 관리자가 아니면 시작할 때 **"관리자로 다시 시작"을 한 번 묻습니다**.
+  거절하면 병렬 디렉터리 탐색(walk) 모드로 계속합니다. "다시 묻지 않기"는 Settings 탭에서 되돌릴 수 있습니다.
+- **MFT 모드(가장 빠름)**: 위 질문에서 다시 시작, 또는 exe 우클릭 → **"관리자 권한으로 실행"**.
   [ntfs-reader](https://crates.io/crates/ntfs-reader) 크레이트로 $MFT를 직접 읽습니다. 결과 검증(파일 수/용량)에
   실패하면 자동으로 walk 모드로 돌아갑니다. 관리자 권한이면 `C:\Windows` 정리 항목(Stage 0 tier a)도 체크할 수 있습니다.
 - 옵션
   - `--dry-run` : 흐름은 그대로, 실제로는 아무것도 지우지 않음 (로그에 `dry run` 기록)
-  - `--tab start|stage0|stage1|stage2|stage3|info|tree|env|log` : 해당 탭으로 시작
-  - `--smoke [--walk] [--top N] [--ai N]` : GUI 없이 스캔 → 단계별 회수 가능 용량/상위 항목 출력 (삭제 없음)
+  - `--tab start|stage0|stage1|stage2|stage3|info|tree|env|settings|log` : 해당 탭으로 시작
+  - `--no-admin-prompt` : 시작 시 관리자 질문을 건너뜀
+  - `--smoke [--walk] [--top N] [--ai N] [--lang ko|en]` : GUI 없이 스캔 → 단계별 회수 가능 용량/상위 항목 출력
+    (삭제 없음, 기본 English)
 
 ## 탭
 
@@ -46,7 +59,20 @@ cargo build --release
   `node_modules`, `pyvenv.cfg`가 있는 `.venv/venv`, `__pycache__`. 프로젝트 경로와 마지막 빌드 시각 표시
   (30일 이내 빌드는 hold).
 - **Info only** (체크 불가): WSL/Docker `.vhdx`, 모델 가중치(huggingface, torch, .ollama), Downloads의 오래된 설치 파일.
-- **Folder tree / Environment / Log**
+- **Folder tree / Environment / Settings / Log**
+  - Settings: 언어, 시작 시 관리자 질문, AI 모델, **"다시 보지 않기" 목록**(항목별 복원 버튼), 데이터 폴더 위치.
+
+## 삭제 흐름
+
+1. 행 우클릭 메뉴: 탐색기에서 열기 / **다시 보지 않기**(`data\excluded.json`에 영구 제외, Settings에서 복원) / 내 결정 잊기.
+2. 확인 창: 모드별(영구 삭제 / 휴지통 / 휴지통 비우기) 개수와 용량. 체크한 캐시를 쓰는 **실행 중인 프로그램**
+   (Edge, Chrome, Firefox, Brave, VS Code와 포크(Cursor, Windsurf, Antigravity, VSCodium), Discord, Slack, Teams,
+   Spotify, JetBrains 등)을 찾아 닫으라고 안내합니다. "다시 확인" 버튼. 그대로 진행하면 사용 중인 파일은 건너뜁니다.
+3. 진행 창: 진행 막대, 현재 항목, **취소** 버튼(현재 파일까지 하고 멈추며 남은 항목은 손대지 않음).
+4. 결과 창: 확보한 용량, **삭제 전/후 C: 사용률**(예: 92% → 80%)과 남은 공간, **완전히 끝나지 않은 항목만**
+   이유별로(잠긴 파일, 권한 거부, 취소, 거부) 표시, 로그 경로.
+
+hold 항목에는 한 줄 이유가 붙습니다(규칙과 AI가 다를 때는 어느 쪽이 무엇을 말했는지 포함).
 
 ## 판정과 AI
 
@@ -77,7 +103,8 @@ cargo build --release
   하나라도 거부되면 그 항목 전체를 거부
 - 정션/심볼릭 링크는 따라가지 않음, 잠긴 파일은 건너뛰고 보고, `\\?\` 경로 사용
 - 체크 + 확인한 항목 외에는 아무것도 삭제하지 않음. 레지스트리 정리 없음
-- 로그: `C:\disk-sweeper\logs\delete-날짜-시간.log` (단계, 모드, 판정, 크기, 대상 경로, 건너뛴 파일)
+- 로그: `C:\disk-sweeper\logs\delete-날짜-시간.log` (단계, 모드, 판정, 크기, 대상 경로, 건너뛴 파일, 취소)
+- 오류 로그: 패닉이나 창 생성 실패는 `C:\disk-sweeper\logs\error.log`에 기록
 
 ## 테스트
 

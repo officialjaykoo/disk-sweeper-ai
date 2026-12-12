@@ -188,7 +188,7 @@ impl Ctx {
                 let stem = part.trim_end_matches(".exe").trim_end_matches(".EXE");
                 if !stem.is_empty() && !stem.contains(':') {
                     dirs.push(stem.to_string());
-                    explicit.entry(norm_name(stem)).or_insert_with(|| format!("{} (install folder)", p.name));
+                    explicit.entry(norm_name(stem)).or_insert_with(|| tr!("owner.via_install_folder", name = p.name));
                 }
             }
             if !name.is_empty() {
@@ -197,19 +197,19 @@ impl Ctx {
         }
         for a in &env.appx {
             if let Some(tail) = a.rsplit('.').next() {
-                explicit.entry(norm_name(tail)).or_insert_with(|| format!("{a} (Store app)"));
+                explicit.entry(norm_name(tail)).or_insert_with(|| tr!("owner.via_store", name = a));
             }
-            explicit.entry(norm_name(a)).or_insert_with(|| format!("{a} (Store app)"));
+            explicit.entry(norm_name(a)).or_insert_with(|| tr!("owner.via_store", name = a));
         }
         for t in &env.devtools {
-            explicit.entry(norm_name(t.name)).or_insert_with(|| format!("{} (dev tool on PATH)", t.name));
+            explicit.entry(norm_name(t.name)).or_insert_with(|| tr!("owner.via_tool", name = t.name));
         }
         for s in &env.startmenu {
-            explicit.entry(norm_name(s)).or_insert_with(|| format!("{s} (Start menu)"));
+            explicit.entry(norm_name(s)).or_insert_with(|| tr!("owner.via_startmenu", name = s));
         }
         if let Some(w) = &env.winget {
             for s in w {
-                explicit.entry(norm_name(s)).or_insert_with(|| format!("{s} (winget)"));
+                explicit.entry(norm_name(s)).or_insert_with(|| tr!("owner.via_winget", name = s));
             }
         }
         explicit.retain(|k, _| k.len() >= 3);
@@ -239,6 +239,7 @@ pub struct Eval {
     pub match_score: i32,
     /// Orphan (junk) confidence when no owner was found.
     pub junk_score: i32,
+    /// Short codes: empty, exe, name_publisher, name_program, generic_name, recent, explicit, still_used.
     pub reasons: Vec<String>,
 }
 
@@ -248,14 +249,14 @@ pub fn evaluate(f: &Facts, ctx: &Ctx) -> Eval {
     // 1) explicit connections (install folder / exe / Store app / tool / Start menu / running process)
     if ctx.running.contains(&lname) || ctx.running.contains(&n) {
         return Eval {
-            owner: Some(format!("{} (running process)", f.name)),
+            owner: Some(tr!("owner.via_process", name = f.name)),
             match_score: EXPLICIT_CONNECTION - DIRECTORY_STILL_USED,
             junk_score: DIRECTORY_STILL_USED,
-            reasons: vec!["a running process has this name (BCU DirectoryStillUsed)".into()],
+            reasons: vec!["still_used".into()],
         };
     }
     if let Some(owner) = ctx.explicit.get(&n) {
-        return Eval { owner: Some(owner.clone()), match_score: EXPLICIT_CONNECTION, junk_score: -EXPLICIT_CONNECTION, reasons: vec!["explicit connection".into()] };
+        return Eval { owner: Some(owner.clone()), match_score: EXPLICIT_CONNECTION, junk_score: -EXPLICIT_CONNECTION, reasons: vec!["explicit".into()] };
     }
     // 2) BCU GenerateConfidence against every installed program, keep the best
     let mut best: Option<(i32, &App)> = None;
@@ -279,7 +280,7 @@ pub fn evaluate(f: &Facts, ctx: &Ctx) -> Eval {
     }
     if let Some((s, a)) = best {
         if level(s) >= Level::Good {
-            return Eval { owner: Some(format!("{} (installed, BCU score {s})", a.name)), match_score: s, junk_score: -s, reasons: vec![] };
+            return Eval { owner: Some(tr!("owner.via_bcu", name = a.name, score = s)), match_score: s, junk_score: -s, reasons: vec![] };
         }
     }
     // 3) BCU ProgramFilesOrphans confidence for a folder nobody claims
@@ -290,21 +291,21 @@ pub fn evaluate(f: &Facts, ctx: &Ctx) -> Eval {
         reasons.push("empty".to_string());
     } else if f.has_executables {
         junk += EXECUTABLES_ARE_PRESENT;
-        reasons.push("contains executables".into());
+        reasons.push("exe".into());
     } else {
         junk += FILES_ARE_PRESENT;
     }
     if ctx.publishers.iter().any(|p| lname.contains(p.as_str())) {
         junk += PUBLISHER_IS_STILL_USED;
-        reasons.push("name contains an installed publisher".into());
+        reasons.push("name_publisher".into());
     }
     if ctx.names.iter().any(|p| lname.contains(p.as_str())) {
         junk += PROGRAM_NAME_IS_STILL_USED;
-        reasons.push("name contains an installed program".into());
+        reasons.push("name_program".into());
     }
     if QUESTIONABLE.iter().any(|q| lname.contains(q)) {
         junk += QUESTIONABLE_DIRECTORY_NAME;
-        reasons.push("generic folder name".into());
+        reasons.push("generic_name".into());
     }
     if f.files > 100 {
         junk += MANY_FILES_ARE_PRESENT;
@@ -315,7 +316,7 @@ pub fn evaluate(f: &Facts, ctx: &Ctx) -> Eval {
     }
     if f.recently_modified {
         junk += RECENTLY_MODIFIED;
-        reasons.push("modified in the last 14 days".into());
+        reasons.push("recent".into());
     }
     Eval { owner: None, match_score: best.map(|b| b.0).unwrap_or(-10), junk_score: junk, reasons }
 }

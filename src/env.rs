@@ -199,7 +199,7 @@ fn detect_tools() -> Vec<DevTool> {
     out
 }
 
-fn processes() -> HashSet<String> {
+pub fn processes() -> HashSet<String> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
     let mut out = HashSet::new();

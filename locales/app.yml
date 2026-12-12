@@ -1,0 +1,964 @@
+_version: 2
+# All UI strings of disk-sweeper. Placeholders: %{name}. Paths and folder names are never translated.
+# Languages now: en, ko. Planned (see README): zh-CN, ja, es, fr, de, ru, pt-BR.
+
+# ---- stages ----
+stage.0.title:
+  en: "Stage 0 · Standard cleanup"
+  ko: "Stage 0 · 기본 정리"
+stage.0.desc:
+  en: "Recycle Bin, temp, browser caches, thumbnails, crash dumps, old logs, Windows temp/update files. Rules only, permanent delete."
+  ko: "휴지통, 임시 파일, 브라우저 캐시, 썸네일, 크래시 덤프, 오래된 로그, Windows 임시/업데이트 파일. 규칙만 사용, 영구 삭제."
+stage.1.title:
+  en: "Stage 1 · AppData"
+  ko: "Stage 1 · AppData"
+stage.1.desc:
+  en: "Leftovers of uninstalled programs in AppData (Local/Roaming/LocalLow), and only the cache parts of programs still installed. Moved to the Recycle Bin."
+  ko: "AppData(Local/Roaming/LocalLow)에 남은 제거된 프로그램의 잔여물, 그리고 설치된 프로그램은 캐시 부분만. 휴지통으로 이동."
+stage.2.title:
+  en: "Stage 2 · Profile tool folders"
+  ko: "Stage 2 · 프로필 도구 폴더"
+stage.2.desc:
+  en: "Folders directly in your user profile (.cargo, .npm, .cache, .gradle…): the whole folder if the tool is gone, otherwise only its caches. Moved to the Recycle Bin."
+  ko: "사용자 프로필 바로 아래 폴더(.cargo, .npm, .cache, .gradle…): 도구가 없으면 폴더 전체, 사용 중이면 캐시만. 휴지통으로 이동."
+stage.3.title:
+  en: "Stage 3 · Project build output"
+  ko: "Stage 3 · 프로젝트 빌드 산출물"
+stage.3.desc:
+  en: "Rust target, node_modules, Python venvs and __pycache__ anywhere on C:. Rebuildable, permanent delete."
+  ko: "C: 전체의 Rust target, node_modules, Python venv, __pycache__. 다시 빌드 가능, 영구 삭제."
+
+mode.permanent:
+  en: "permanent"
+  ko: "영구 삭제"
+mode.recycle:
+  en: "Recycle Bin"
+  ko: "휴지통"
+mode.empty_bin:
+  en: "empty Recycle Bin"
+  ko: "휴지통 비우기"
+
+verdict.delete:
+  en: "delete"
+  ko: "삭제"
+verdict.hold:
+  en: "hold"
+  ko: "보류"
+verdict.keep:
+  en: "keep"
+  ko: "유지"
+
+# ---- categories ----
+cat.recycle_bin:
+  en: "Recycle Bin"
+  ko: "휴지통"
+cat.user_temp:
+  en: "User temp files"
+  ko: "사용자 임시 파일"
+cat.browser_cache:
+  en: "%{browser} cache"
+  ko: "%{browser} 캐시"
+cat.thumbs:
+  en: "Thumbnail cache"
+  ko: "썸네일 캐시"
+cat.crash_dumps:
+  en: "Crash dumps"
+  ko: "크래시 덤프"
+cat.old_logs:
+  en: "Old logs (>30 days)"
+  ko: "오래된 로그(30일 초과)"
+cat.partial_dl:
+  en: "Unfinished downloads"
+  ko: "중단된 다운로드"
+cat.win_temp:
+  en: "Windows temp"
+  ko: "Windows 임시 파일"
+cat.win_update:
+  en: "Windows Update downloads"
+  ko: "Windows 업데이트 다운로드"
+cat.win_do:
+  en: "Delivery Optimization cache"
+  ko: "배달 최적화 캐시"
+cat.win_logs:
+  en: "Windows logs"
+  ko: "Windows 로그"
+cat.win_panther:
+  en: "Windows setup logs (Panther)"
+  ko: "Windows 설치 로그(Panther)"
+cat.win_minidump:
+  en: "Minidumps"
+  ko: "미니 덤프"
+cat.win_lkr:
+  en: "Live kernel reports"
+  ko: "커널 진단 보고서"
+cat.win_wer:
+  en: "Windows Error Reporting (all users)"
+  ko: "Windows 오류 보고(모든 사용자)"
+cat.win_memdmp:
+  en: "Kernel memory dump"
+  ko: "커널 메모리 덤프"
+cat.rust_target:
+  en: "Rust target"
+  ko: "Rust target"
+cat.venv:
+  en: "Python venv"
+  ko: "Python venv"
+cat.app_cache_ref:
+  en: "App cache (known location)"
+  ko: "앱 캐시(알려진 위치)"
+cat.app_cache_installed:
+  en: "App cache (installed app)"
+  ko: "앱 캐시(설치된 앱)"
+cat.leftover:
+  en: "Leftover?"
+  ko: "잔여물?"
+cat.leftover_known:
+  en: "Leftover? (known app)"
+  ko: "잔여물? (알려진 앱)"
+cat.leftover_appx:
+  en: "Leftover? (Store app data)"
+  ko: "잔여물? (스토어 앱 데이터)"
+cat.xdg_cache:
+  en: "Tool cache (~\\.cache)"
+  ko: "도구 캐시(~\\.cache)"
+cat.tool_cache:
+  en: "Tool cache"
+  ko: "도구 캐시"
+cat.toolchain:
+  en: "Rust toolchain (not default)"
+  ko: "Rust 툴체인(기본 아님)"
+cat.tool_gone:
+  en: "Tool folder (tool gone)"
+  ko: "도구 폴더(도구 없음)"
+cat.unknown_tool:
+  en: "Unknown tool folder"
+  ko: "알 수 없는 도구 폴더"
+cat.vhdx:
+  en: "WSL / Docker virtual disk"
+  ko: "WSL / Docker 가상 디스크"
+cat.models:
+  en: "AI model weights"
+  ko: "AI 모델 가중치"
+cat.installer:
+  en: "Old installer in Downloads"
+  ko: "Downloads의 오래된 설치 파일"
+
+note.vhdx:
+  en: "Use `wsl --unregister`, Docker prune or compact. Never delete the file directly."
+  ko: "`wsl --unregister`, Docker prune 또는 압축을 사용하세요. 파일을 직접 지우지 마세요."
+note.models:
+  en: "Downloaded AI models. Remove them with the tool that downloaded them (e.g. `ollama rm`, huggingface-cli)."
+  ko: "내려받은 AI 모델입니다. 내려받은 도구로 지우세요(예: `ollama rm`, huggingface-cli)."
+note.installer:
+  en: "Installer older than 30 days. Delete it yourself if you no longer need it."
+  ko: "30일 지난 설치 파일입니다. 필요 없으면 직접 지우세요."
+
+owner.windows:
+  en: "Windows"
+  ko: "Windows"
+owner.various:
+  en: "various apps"
+  ko: "여러 앱"
+owner.browsers:
+  en: "browsers"
+  ko: "브라우저"
+owner.not_installed:
+  en: "(not installed)"
+  ko: "(설치 안 됨)"
+owner.no_tool:
+  en: "(no tool found)"
+  ko: "(도구 없음)"
+owner.via_install_folder:
+  en: "%{name} (install folder)"
+  ko: "%{name} (설치 폴더)"
+owner.via_store:
+  en: "%{name} (Store app)"
+  ko: "%{name} (스토어 앱)"
+owner.via_tool:
+  en: "%{name} (dev tool on PATH)"
+  ko: "%{name} (PATH의 개발 도구)"
+owner.via_startmenu:
+  en: "%{name} (Start menu)"
+  ko: "%{name} (시작 메뉴)"
+owner.via_winget:
+  en: "%{name} (winget)"
+  ko: "%{name} (winget)"
+owner.via_process:
+  en: "%{name} (running process)"
+  ko: "%{name} (실행 중인 프로세스)"
+owner.via_bcu:
+  en: "%{name} (installed, match score %{score})"
+  ko: "%{name} (설치됨, 일치 점수 %{score})"
+
+title.recycle_bin:
+  en: "Recycle Bin (C:)"
+  ko: "휴지통 (C:)"
+title.old_logs:
+  en: "AppData\\…\\log(s)\\*.log, *.etl older than 30 days"
+  ko: "AppData\\…\\log(s)\\*.log, *.etl (30일 초과)"
+title.cache_folders:
+  en: "cache folders"
+  ko: "캐시 폴더"
+title.cache_parts:
+  en: "cache parts"
+  ko: "캐시 부분"
+
+# ---- one-line plain reasons ----
+why.recycle_bin:
+  en: "Files you already deleted."
+  ko: "이미 지운 파일들입니다."
+why.user_temp:
+  en: "Temporary files; files in use are skipped."
+  ko: "임시 파일입니다. 사용 중인 파일은 건너뜁니다."
+why.browser_cache:
+  en: "Browser cache only; logins, cookies and history are not touched."
+  ko: "브라우저 캐시만 지웁니다. 로그인·쿠키·기록은 건드리지 않습니다."
+why.thumbs:
+  en: "Explorer rebuilds thumbnails when needed."
+  ko: "탐색기가 필요할 때 썸네일을 다시 만듭니다."
+why.crash_dumps:
+  en: "Crash dumps and error reports of apps."
+  ko: "앱의 크래시 덤프와 오류 보고서입니다."
+why.old_logs:
+  en: "Log files older than 30 days in app log folders."
+  ko: "앱 로그 폴더의 30일 지난 로그 파일입니다."
+why.partial_dl:
+  en: "Downloads abandoned more than 7 days ago."
+  ko: "7일 넘게 방치된 중단된 다운로드입니다."
+why.win_temp:
+  en: "Windows temporary files."
+  ko: "Windows 임시 파일입니다."
+why.win_update:
+  en: "Already-installed update packages; Windows Update is paused during the delete."
+  ko: "이미 설치된 업데이트 파일입니다. 삭제하는 동안 Windows 업데이트 서비스를 잠시 멈춥니다."
+why.win_do:
+  en: "Update files cached for sharing with other PCs."
+  ko: "다른 PC와 공유하려고 저장해 둔 업데이트 파일입니다."
+why.win_logs:
+  en: "Windows log files (logs in use are skipped)."
+  ko: "Windows 로그 파일입니다(사용 중인 로그는 건너뜀)."
+why.win_panther:
+  en: "Logs of past Windows setups and upgrades."
+  ko: "지난 Windows 설치·업그레이드 로그입니다."
+why.win_minidump:
+  en: "Small crash dumps from past blue screens."
+  ko: "지난 블루스크린의 작은 크래시 덤프입니다."
+why.win_lkr:
+  en: "Kernel diagnostic dumps."
+  ko: "커널 진단 덤프입니다."
+why.win_wer:
+  en: "Queued and archived error reports."
+  ko: "쌓여 있는 오류 보고서입니다."
+why.win_memdmp:
+  en: "Full memory dump from a past crash."
+  ko: "지난 크래시의 전체 메모리 덤프입니다."
+why.build_old:
+  en: "Rebuildable; last built %{days} days ago."
+  ko: "다시 빌드할 수 있습니다. 마지막 빌드는 %{days}일 전입니다."
+why.build_active:
+  en: "Built %{days} days ago, so the project looks active; deleting means a full rebuild."
+  ko: "%{days}일 전에 빌드한 활성 프로젝트로 보입니다. 지우면 처음부터 다시 빌드해야 합니다."
+why.pycache:
+  en: "Python bytecode cache; recreated automatically."
+  ko: "Python 바이트코드 캐시입니다. 자동으로 다시 만들어집니다."
+why.known_cache:
+  en: "A known cache location; the app rebuilds it."
+  ko: "알려진 캐시 위치입니다. 앱이 다시 만듭니다."
+why.app_cache:
+  en: "Cache folders of an installed app; it rebuilds them."
+  ko: "설치된 앱의 캐시 폴더입니다. 앱이 다시 만듭니다."
+why.leftover:
+  en: "Left behind by a program that is no longer installed."
+  ko: "더 이상 설치되어 있지 않은 프로그램이 남긴 폴더입니다."
+why.leftover_probable:
+  en: "Probably left behind by an uninstalled program."
+  ko: "제거된 프로그램이 남긴 것으로 보입니다."
+why.leftover_unsure:
+  en: "No installed program owns this folder, but be careful (%{signs}). Check it before deleting."
+  ko: "설치된 프로그램과 연결되지 않지만 주의할 점이 있습니다(%{signs}). 지우기 전에 확인하세요."
+why.known_app_gone:
+  en: "Settings or data of %{owner}, which was not found on this PC. Delete only if you won't use it again."
+  ko: "%{owner}의 설정이나 데이터인데, 이 PC에서 해당 프로그램을 찾지 못했습니다. 다시 쓰지 않을 때만 지우세요."
+why.appx_gone:
+  en: "Data of Store app %{pkg}, which is no longer installed."
+  ko: "더 이상 설치되어 있지 않은 스토어 앱 %{pkg}의 데이터입니다."
+why.xdg_cache:
+  en: "Inside ~\\.cache; the tool recreates it."
+  ko: "~\\.cache 안에 있습니다. 도구가 다시 만듭니다."
+why.tool_cache:
+  en: "Only the cache parts of %{owner}, which is in use."
+  ko: "사용 중인 %{owner}의 캐시 부분만입니다."
+why.tool_gone:
+  en: "%{owner} is no longer installed; this is its download/cache folder."
+  ko: "%{owner}가 더 이상 설치되어 있지 않습니다. 그 도구의 다운로드/캐시 폴더입니다."
+why.toolchain:
+  en: "Not your default Rust toolchain; a project may still use it."
+  ko: "기본 Rust 툴체인이 아닙니다. 어떤 프로젝트가 아직 쓸 수 있습니다."
+why.unknown_dot:
+  en: "Unknown tool folder; nothing installed matches it. Check what it is first."
+  ko: "알 수 없는 도구 폴더이며 설치된 것과 일치하지 않습니다. 먼저 무엇인지 확인하세요."
+why.user_keep:
+  en: "You chose to keep this earlier."
+  ko: "이전에 유지하기로 선택한 항목입니다."
+why.user_delete:
+  en: "You deleted this here before."
+  ko: "이전에 여기서 삭제한 항목입니다."
+why.conflict_ai_delete:
+  en: "AI thinks it can go (%{ai}), but the rules are not sure. Check it yourself."
+  ko: "AI는 지워도 된다고 보지만(%{ai}) 규칙으로는 확신할 수 없습니다. 직접 확인하세요."
+why.conflict_ai_careful:
+  en: "The rules lean to delete, but AI advises caution: %{ai}"
+  ko: "규칙은 삭제 쪽이지만 AI가 주의를 권합니다: %{ai}"
+why.conflict_ai_keep:
+  en: "AI advises keeping it: %{ai}"
+  ko: "AI는 유지를 권합니다: %{ai}"
+why.not_asked:
+  en: "(AI not asked yet)"
+  ko: "(아직 AI 확인 전)"
+
+sign.exe:
+  en: "it contains program files"
+  ko: "실행 파일 포함"
+sign.recent:
+  en: "it was used in the last 14 days"
+  ko: "최근 14일 내 사용"
+sign.name:
+  en: "its name looks like an installed program"
+  ko: "설치된 프로그램과 이름이 비슷함"
+sign.generic:
+  en: "it has a generic name"
+  ko: "흔한 폴더 이름"
+sign.many:
+  en: "it has many files"
+  ko: "파일이 많음"
+sign.unknown:
+  en: "its owner is unknown"
+  ko: "소유 프로그램 불명"
+
+# ---- technical details (hover) ----
+info.on_path:
+  en: "%{path} on PATH"
+  ko: "PATH에 %{path}"
+info.installed:
+  en: "installed: %{name}"
+  ko: "설치됨: %{name}"
+info.running:
+  en: "%{name} is running"
+  ko: "%{name} 실행 중"
+info.in_use:
+  en: "in use: %{evidence}"
+  ko: "사용 중: %{evidence}"
+info.project:
+  en: "project %{path}"
+  ko: "프로젝트 %{path}"
+info.source:
+  en: "source: %{src}"
+  ko: "출처: %{src}"
+info.reference_kind:
+  en: "reference list: %{owner} (%{kind}); not found on PATH, in installed programs or running processes"
+  ko: "참조 목록: %{owner} (%{kind}); PATH·설치된 프로그램·실행 중 프로세스에서 찾지 못함"
+info.bcu:
+  en: "BCU orphan score %{score} (%{level}) %{reasons}"
+  ko: "BCU 잔여물 점수 %{score} (%{level}) %{reasons}"
+info.appx:
+  en: "no Appx package named %{pkg}"
+  ko: "%{pkg} 이름의 Appx 패키지 없음"
+info.default_toolchain:
+  en: "default: %{tc}"
+  ko: "기본값: %{tc}"
+info.denied_without_admin:
+  en: "(size not readable without administrator rights)"
+  ko: "(관리자 권한 없이는 크기를 읽을 수 없음)"
+info.explain:
+  en: "Large items that are only shown, never deleted from here. Remove them with their own tool if you want. Right-click for options."
+  ko: "크기가 큰 항목을 보여 주기만 하며 여기서는 지우지 않습니다. 원하면 각 도구로 지우세요. 우클릭하면 메뉴가 있습니다."
+
+filter.older:
+  en: "%{exts} older than %{days} days"
+  ko: "%{exts}, %{days}일 초과"
+
+# ---- delete ----
+del.locked:
+  en: "in use by another program (skipped)"
+  ko: "다른 프로그램이 사용 중(건너뜀)"
+del.denied:
+  en: "access denied"
+  ko: "접근 거부"
+del.locked_or_denied:
+  en: "some files are in use or access was denied"
+  ko: "일부 파일이 사용 중이거나 접근이 거부됨"
+del.shell_failed:
+  en: "Windows could not move it to the Recycle Bin (code %{code})"
+  ko: "Windows가 휴지통으로 옮기지 못함(코드 %{code})"
+del.cancelled:
+  en: "cancelled"
+  ko: "취소됨"
+del.dry_run:
+  en: "dry run: nothing deleted"
+  ko: "테스트 실행(dry run): 삭제 안 함"
+
+res.freed:
+  en: "freed"
+  ko: "확보"
+res.moved:
+  en: "moved to Recycle Bin"
+  ko: "휴지통으로 이동"
+res.done:
+  en: "done, %{what} %{size}"
+  ko: "완료, %{size} %{what}"
+res.partial:
+  en: "partly done, %{what} %{size}, %{n} skipped"
+  ko: "일부 완료, %{size} %{what}, %{n}개 건너뜀"
+res.refused:
+  en: "refused: %{why}"
+  ko: "거부됨: %{why}"
+
+# ---- top bar / tabs ----
+top.dry_run:
+  en: "DRY RUN: nothing will be deleted"
+  ko: "DRY RUN: 아무것도 삭제하지 않습니다"
+top.scan:
+  en: "⟳ Scan C:"
+  ko: "⟳ C: 스캔"
+top.force_walk:
+  en: "force walk mode"
+  ko: "walk 모드 강제"
+top.admin_yes:
+  en: "Administrator: MFT mode and Windows cleanup available"
+  ko: "관리자: MFT 모드와 Windows 정리 사용 가능"
+top.admin_no:
+  en: "Not elevated: walk mode; Windows folders need admin"
+  ko: "관리자 아님: walk 모드, Windows 폴더는 관리자 필요"
+top.restart_admin:
+  en: "Restart as administrator"
+  ko: "관리자로 다시 시작"
+top.scanning:
+  en: "scanning… %{secs} s"
+  ko: "스캔 중… %{secs}초"
+top.planning:
+  en: "building the cleanup plan…"
+  ko: "정리 계획 만드는 중…"
+top.disk:
+  en: "C:  %{used} used of %{total} (%{pct}%)  —  %{free} free"
+  ko: "C:  %{total} 중 %{used} 사용(%{pct}%)  —  여유 %{free}"
+top.mode_mft:
+  en: "MFT"
+  ko: "MFT"
+top.mode_walk:
+  en: "parallel walk"
+  ko: "병렬 탐색"
+top.scanned:
+  en: "Scanned in %{secs} s (%{mode})"
+  ko: "스캔 %{secs}초 (%{mode})"
+top.listed:
+  en: "• listed %{listed} in %{files} files • not listed (system/protected/unreadable): %{unlisted} • unreadable folders: %{errors}"
+  ko: "• %{files}개 파일 %{listed} 표시 • 표시 안 됨(시스템/보호/읽기 불가): %{unlisted} • 읽을 수 없는 폴더: %{errors}"
+
+tab.start:
+  en: "Start"
+  ko: "시작"
+tab.stage:
+  en: "Stage %{n} (%{items} · %{size})"
+  ko: "Stage %{n} (%{items}개 · %{size})"
+tab.info:
+  en: "Info only (%{n})"
+  ko: "정보 전용 (%{n})"
+tab.tree:
+  en: "Folder tree"
+  ko: "폴더 트리"
+tab.env:
+  en: "Environment"
+  ko: "환경"
+tab.settings:
+  en: "Settings"
+  ko: "설정"
+tab.log:
+  en: "Log"
+  ko: "로그"
+
+# ---- start ----
+start.waiting:
+  en: "Scanning C: and detecting installed programs…"
+  ko: "C:를 스캔하고 설치된 프로그램을 확인하는 중…"
+start.heading:
+  en: "Reclaimable space per stage"
+  ko: "단계별 확보 가능한 공간"
+start.explain:
+  en: "\"Recommended\" = items whose final verdict is delete (rules, the reference list, your own past decisions, and AI only where rules were unsure). Nothing is ticked for you: open a stage, tick, confirm."
+  ko: "\"권장\" = 최종 판정이 삭제인 항목(규칙, 참조 목록, 내 이전 결정, 규칙이 확신하지 못할 때만 AI). 자동으로 체크하지 않습니다: 단계를 열고 체크한 뒤 확인하세요."
+start.col_stage:
+  en: "Stage"
+  ko: "단계"
+start.col_rec:
+  en: "Recommended"
+  ko: "권장"
+start.col_all:
+  en: "All listed"
+  ko: "전체"
+start.col_items:
+  en: "Items"
+  ko: "항목"
+start.col_mode:
+  en: "Delete mode"
+  ko: "삭제 방식"
+start.open:
+  en: "Open"
+  ko: "열기"
+start.total:
+  en: "Total"
+  ko: "합계"
+start.needs_admin:
+  en: "(+%{size} needs admin)"
+  ko: "(+%{size} 관리자 필요)"
+start.hidden:
+  en: "%{n} items hidden by \"Don't show again\" (Settings tab to restore)."
+  ko: "\"다시 표시 안 함\"으로 숨긴 항목 %{n}개(설정 탭에서 되돌리기)."
+start.tierb_heading:
+  en: "Windows: official tools only (Stage 0, tier b)"
+  ko: "Windows: 공식 도구만 사용 (Stage 0, tier b)"
+start.tierb:
+  en: "Windows.old: %{old} • $WINDOWS.~BT: %{bt} • hiberfil.sys: %{hib} • WinSxS: use DISM analyze to see what it can reclaim"
+  ko: "Windows.old: %{old} • $WINDOWS.~BT: %{bt} • hiberfil.sys: %{hib} • WinSxS: DISM 분석으로 줄일 수 있는 양 확인"
+start.info_heading:
+  en: "Information only (never deleted here)"
+  ko: "정보 전용 (여기서 삭제하지 않음)"
+start.info:
+  en: "%{n} items, %{size}: virtual disks, AI model weights, old installers in Downloads."
+  ko: "%{n}개, %{size}: 가상 디스크, AI 모델 가중치, Downloads의 오래된 설치 파일."
+start.show_info:
+  en: "Show info items"
+  ko: "정보 항목 보기"
+start.recycle_note:
+  en: "Stages 1 and 2 move items to the Recycle Bin: the space comes back after you empty it (Stage 0 offers that after a rescan)."
+  ko: "Stage 1·2는 휴지통으로 옮깁니다. 휴지통을 비워야 공간이 확보됩니다(다시 스캔하면 Stage 0에 나타남)."
+
+common.none:
+  en: "none"
+  ko: "없음"
+common.cancel:
+  en: "Cancel"
+  ko: "취소"
+common.close:
+  en: "Close"
+  ko: "닫기"
+common.needs_admin:
+  en: "needs administrator"
+  ko: "관리자 권한 필요"
+common.needs_admin_restart:
+  en: "needs administrator: use \"Restart as administrator\""
+  ko: "관리자 권한 필요: \"관리자로 다시 시작\"을 누르세요"
+common.contents_only:
+  en: "  (contents only)"
+  ko: "  (내용만)"
+common.files:
+  en: "%{n} files"
+  ko: "파일 %{n}개"
+
+# ---- official tools ----
+official.heading:
+  en: "Windows system files: official tools only (tier b)"
+  ko: "Windows 시스템 파일: 공식 도구만 사용 (tier b)"
+official.storage:
+  en: "Open Storage settings"
+  ko: "저장소 설정 열기"
+official.storage_why:
+  en: "Windows.old (%{old}) and $WINDOWS.~BT (%{bt}): remove via Settings › System › Storage › Temporary files › \"Previous Windows installation(s)\"."
+  ko: "Windows.old(%{old})와 $WINDOWS.~BT(%{bt}): 설정 › 시스템 › 저장소 › 임시 파일 › \"이전 Windows 설치\"에서 제거하세요."
+official.cleanmgr:
+  en: "Open Disk Cleanup"
+  ko: "디스크 정리 열기"
+official.cleanmgr_why:
+  en: "Classic cleanmgr; \"Clean up system files\" also removes old updates and upgrade logs."
+  ko: "기존 디스크 정리 도구. \"시스템 파일 정리\"로 오래된 업데이트와 업그레이드 로그도 지웁니다."
+official.dism_analyze:
+  en: "Analyze WinSxS"
+  ko: "WinSxS 분석"
+official.dism_analyze_why:
+  en: "DISM /AnalyzeComponentStore: reports how much the component store can shrink (read-only)."
+  ko: "DISM /AnalyzeComponentStore: 구성 요소 저장소를 얼마나 줄일 수 있는지 보여 줍니다(읽기 전용)."
+official.dism_cleanup:
+  en: "Clean up WinSxS…"
+  ko: "WinSxS 정리…"
+official.dism_cleanup_why:
+  en: "DISM /StartComponentCleanup: removes superseded components. Takes minutes; old updates can no longer be uninstalled."
+  ko: "DISM /StartComponentCleanup: 대체된 구성 요소를 지웁니다. 몇 분 걸리며, 이전 업데이트는 더 이상 제거할 수 없습니다."
+official.hibernate:
+  en: "Turn off hibernation…"
+  ko: "최대 절전 끄기…"
+official.hibernate_why:
+  en: "powercfg -h off deletes hiberfil.sys (%{size}); disables hibernate and Fast Startup. Optional."
+  ko: "powercfg -h off는 hiberfil.sys(%{size})를 지우고 최대 절전과 빠른 시작을 끕니다. 선택 사항."
+official.running:
+  en: "running…"
+  ko: "실행 중…"
+official.started:
+  en: "running %{cmd}"
+  ko: "%{cmd} 실행"
+official.ok:
+  en: "ok"
+  ko: "성공"
+official.failed:
+  en: "failed"
+  ko: "실패"
+official.confirm_title:
+  en: "Run Windows tool?"
+  ko: "Windows 도구를 실행할까요?"
+official.confirm_dism:
+  en: "Removes superseded Windows components. Can take several minutes; installed updates can no longer be uninstalled afterwards."
+  ko: "대체된 Windows 구성 요소를 지웁니다. 몇 분 걸릴 수 있으며, 이후 설치된 업데이트를 제거할 수 없습니다."
+official.confirm_hibernate:
+  en: "Turns hibernation (and Fast Startup) off and deletes hiberfil.sys. Undo with `powercfg -h on`."
+  ko: "최대 절전(및 빠른 시작)을 끄고 hiberfil.sys를 지웁니다. `powercfg -h on`으로 되돌릴 수 있습니다."
+official.run:
+  en: "Run"
+  ko: "실행"
+official.opened_storage:
+  en: "opened Settings › System › Storage"
+  ko: "설정 › 시스템 › 저장소를 열었습니다"
+official.opened_cleanmgr:
+  en: "opened Disk Cleanup; choose \"Clean up system files\""
+  ko: "디스크 정리를 열었습니다. \"시스템 파일 정리\"를 선택하세요"
+
+# ---- stage tab ----
+stage.ask_ai:
+  en: "Ask AI about unclear items (%{n})"
+  ko: "애매한 항목 AI에 묻기 (%{n})"
+stage.ask_ai_hover:
+  en: "Only items the rules could not settle (%{n} in this stage) go to the local `claude -p` CLI: path, size, date, match info and the rules' lean. No file contents. Verdicts are cached per path + size so they do not flip; if AI disagrees with the rules the item becomes hold."
+  ko: "규칙으로 결정하지 못한 항목(이 단계 %{n}개)만 로컬 `claude -p`에 보냅니다: 경로, 크기, 날짜, 매칭 정보, 규칙의 의견. 파일 내용은 보내지 않습니다. 판정은 경로+크기별로 캐시되어 바뀌지 않으며, AI가 규칙과 다르면 보류가 됩니다."
+stage.ai_remaining:
+  en: "AI: %{n} remaining"
+  ko: "AI: %{n}개 남음"
+stage.ai_error:
+  en: "AI error: %{e}"
+  ko: "AI 오류: %{e}"
+stage.tick_rec:
+  en: "Tick recommended"
+  ko: "권장 항목 체크"
+stage.tick_rec_hover:
+  en: "Ticks every item in this stage whose final verdict is delete."
+  ko: "이 단계에서 최종 판정이 삭제인 항목을 모두 체크합니다."
+stage.clear:
+  en: "Clear ticks"
+  ko: "체크 해제"
+stage.filter:
+  en: "filter:"
+  ko: "필터:"
+stage.filter_hint:
+  en: "path / owner / category"
+  ko: "경로 / 소유 / 분류"
+
+src.user:
+  en: "your decision"
+  ko: "내 결정"
+src.rules:
+  en: "rules"
+  ko: "규칙"
+src.rules_ai:
+  en: "rules + AI"
+  ko: "규칙 + AI"
+src.unsure:
+  en: "rules (unsure)"
+  ko: "규칙(불확실)"
+
+col.size:
+  en: "Size"
+  ko: "크기"
+col.verdict:
+  en: "Verdict"
+  ko: "판정"
+col.category:
+  en: "Category"
+  ko: "분류"
+col.path:
+  en: "Path"
+  ko: "경로"
+col.owner:
+  en: "Owner"
+  ko: "소유"
+col.project:
+  en: "Project"
+  ko: "프로젝트"
+col.modified:
+  en: "Modified"
+  ko: "수정일"
+col.last_build:
+  en: "Last build"
+  ko: "마지막 빌드"
+col.reason:
+  en: "Reason"
+  ko: "이유"
+col.kind:
+  en: "Kind"
+  ko: "종류"
+col.note:
+  en: "Note"
+  ko: "참고"
+col.name:
+  en: "Name"
+  ko: "이름"
+col.pct:
+  en: "% of disk"
+  ko: "디스크 %"
+col.files:
+  en: "Files"
+  ko: "파일 수"
+
+menu.open:
+  en: "Open in Explorer"
+  ko: "탐색기에서 열기"
+menu.show:
+  en: "Show in Explorer"
+  ko: "탐색기에서 보기"
+menu.hide:
+  en: "Don't show again"
+  ko: "다시 표시 안 함"
+menu.hide_hover:
+  en: "Adds it to the permanent exclude list (Settings tab to undo)."
+  ko: "영구 제외 목록에 추가합니다(설정 탭에서 되돌리기)."
+menu.forget:
+  en: "Forget my decision"
+  ko: "내 결정 지우기"
+
+bottom.selected:
+  en: "Selected (all stages): %{n} items, %{size}"
+  ko: "선택(전체 단계): %{n}개, %{size}"
+bottom.recycle_part:
+  en: "(%{size} of it goes to the Recycle Bin)"
+  ko: "(그중 %{size}는 휴지통으로)"
+bottom.delete:
+  en: "Delete selected…"
+  ko: "선택 항목 삭제…"
+bottom.last_result:
+  en: "Last result"
+  ko: "마지막 결과"
+
+# ---- dialogs ----
+admin.title:
+  en: "Run as administrator?"
+  ko: "관리자 권한으로 실행할까요?"
+admin.body:
+  en: "As administrator, disk-sweeper reads the MFT (much faster scan) and can clean Windows folders (Stage 0). Without it, the parallel walk scan is used and those items stay disabled."
+  ko: "관리자 권한이면 MFT를 직접 읽어 훨씬 빠르게 스캔하고 Windows 폴더(Stage 0)도 정리할 수 있습니다. 아니면 병렬 탐색으로 스캔하고 해당 항목은 비활성 상태로 둡니다."
+admin.never:
+  en: "Don't ask again"
+  ko: "다시 묻지 않기"
+admin.restart:
+  en: "Restart as administrator"
+  ko: "관리자로 다시 시작"
+admin.continue:
+  en: "Continue without"
+  ko: "그냥 계속"
+admin.declined:
+  en: "continuing without administrator rights (walk mode)"
+  ko: "관리자 권한 없이 계속합니다(walk 모드)"
+admin.relaunch_failed:
+  en: "restart as administrator was cancelled or failed"
+  ko: "관리자로 다시 시작이 취소되었거나 실패했습니다"
+
+confirm.title:
+  en: "Confirm deletion"
+  ko: "삭제 확인"
+confirm.question:
+  en: "Delete these %{n} items (%{size})?"
+  ko: "이 %{n}개 항목(%{size})을 삭제할까요?"
+confirm.note:
+  en: "Files in use are skipped, not failed. A log is written to C:\\disk-sweeper\\logs."
+  ko: "사용 중인 파일은 실패가 아니라 건너뜁니다. 로그는 C:\\disk-sweeper\\logs에 저장됩니다."
+confirm.running_title:
+  en: "These programs are running and use ticked caches:"
+  ko: "체크한 캐시를 쓰는 프로그램이 실행 중입니다:"
+confirm.running_body:
+  en: "Close them for a complete cleanup. If you continue anyway, their files in use are skipped."
+  ko: "완전히 정리하려면 먼저 닫으세요. 그냥 계속하면 사용 중인 파일은 건너뜁니다."
+confirm.recheck:
+  en: "Check again"
+  ko: "다시 확인"
+confirm.group_empty:
+  en: "Empty the Recycle Bin (permanent)"
+  ko: "휴지통 비우기(영구)"
+confirm.group_permanent:
+  en: "Delete permanently (not recoverable)"
+  ko: "영구 삭제(복구 불가)"
+confirm.group_recycle:
+  en: "Move to the Recycle Bin (recoverable until you empty it)"
+  ko: "휴지통으로 이동(비우기 전까지 복구 가능)"
+confirm.group:
+  en: "%{head}: %{n} items, %{size}"
+  ko: "%{head}: %{n}개, %{size}"
+confirm.stage:
+  en: "stage %{n}"
+  ko: "stage %{n}"
+confirm.more_paths:
+  en: "(+%{n} more paths)"
+  ko: "(+경로 %{n}개)"
+confirm.go:
+  en: "Delete %{n} items"
+  ko: "%{n}개 삭제"
+
+progress.title:
+  en: "Deleting…"
+  ko: "삭제 중…"
+progress.items:
+  en: "Item %{done} of %{total}"
+  ko: "%{total}개 중 %{done}개 완료"
+progress.bytes:
+  en: "%{freed} of %{total} • %{files} files"
+  ko: "%{total} 중 %{freed} • 파일 %{files}개"
+progress.cancel:
+  en: "Cancel"
+  ko: "취소"
+progress.cancelling:
+  en: "cancelling after the current file…"
+  ko: "현재 파일 후 취소하는 중…"
+
+results.title:
+  en: "Cleanup finished"
+  ko: "정리 완료"
+results.summary:
+  en: "Freed %{freed} • moved to Recycle Bin %{recycled}"
+  ko: "확보 %{freed} • 휴지통으로 이동 %{recycled}"
+results.disk:
+  en: "C: used %{before}% → %{after}%  (free %{free_before} → %{free_after} of %{total})"
+  ko: "C: 사용률 %{before}% → %{after}%  (여유 %{free_before} → %{free_after}, 전체 %{total})"
+results.recycle_note:
+  en: "Items moved to the Recycle Bin still use space until you empty it."
+  ko: "휴지통으로 옮긴 항목은 휴지통을 비울 때까지 공간을 차지합니다."
+results.all_ok:
+  en: "Everything was cleaned. No problems."
+  ko: "모두 정리했습니다. 문제 없음."
+results.problems:
+  en: "Not fully done (%{n}):"
+  ko: "완료되지 않은 항목(%{n}):"
+results.skipped:
+  en: "%{n} skipped: %{why} (e.g. %{example})"
+  ko: "%{n}개 건너뜀: %{why} (예: %{example})"
+results.log:
+  en: "log file: %{path}"
+  ko: "로그 파일: %{path}"
+
+# ---- settings ----
+set.language:
+  en: "Language"
+  ko: "언어"
+set.lang_auto:
+  en: "Windows language (%{lang})"
+  ko: "Windows 언어 (%{lang})"
+set.lang_future:
+  en: "Planned: Chinese, Japanese, Spanish, French, German, Russian, Brazilian Portuguese."
+  ko: "추후 지원 예정: 중국어, 일본어, 스페인어, 프랑스어, 독일어, 러시아어, 브라질 포르투갈어."
+set.startup:
+  en: "Startup"
+  ko: "시작"
+set.ask_admin:
+  en: "Offer to restart as administrator when started without it"
+  ko: "관리자 권한 없이 시작하면 관리자로 다시 시작할지 묻기"
+set.model:
+  en: "Model for unclear items:"
+  ko: "애매한 항목 판정 모델:"
+set.ai_note:
+  en: "Uses your local Claude Code login (`claude -p`); no API key. Reasons are written in the UI language."
+  ko: "로컬 Claude Code 로그인(`claude -p`)을 사용하며 API 키는 필요 없습니다. 이유는 UI 언어로 작성됩니다."
+set.hidden:
+  en: "Hidden items (%{n})"
+  ko: "숨긴 항목 (%{n})"
+set.hidden_explain:
+  en: "Items you marked \"Don't show again\". Restore brings them back after the plan is rebuilt."
+  ko: "\"다시 표시 안 함\"으로 숨긴 항목입니다. 되돌리면 계획을 다시 만들 때 다시 나타납니다."
+set.hidden_empty:
+  en: "Nothing hidden."
+  ko: "숨긴 항목이 없습니다."
+set.restore:
+  en: "Restore"
+  ko: "되돌리기"
+set.files:
+  en: "Settings, hidden items and the reference list are stored in %{path}"
+  ko: "설정, 숨긴 항목, 참조 목록은 %{path}에 저장됩니다"
+
+# ---- environment / tree ----
+env.detecting:
+  en: "detecting…"
+  ko: "확인 중…"
+env.tools:
+  en: "Dev tools"
+  ko: "개발 도구"
+env.rust_default:
+  en: "rustup default toolchain: %{tc}"
+  ko: "rustup 기본 툴체인: %{tc}"
+env.summary:
+  en: "%{programs} installed programs (registry), %{appx} Appx packages, %{winget}, %{procs} running processes, %{start} Start-menu entries"
+  ko: "설치된 프로그램 %{programs}개(레지스트리), Appx 패키지 %{appx}개, %{winget}, 실행 중 프로세스 %{procs}개, 시작 메뉴 %{start}개"
+env.reference:
+  en: "reference list: %{path}"
+  ko: "참조 목록: %{path}"
+env.programs:
+  en: "Installed programs"
+  ko: "설치된 프로그램"
+env.winget_running:
+  en: "running `winget list`…"
+  ko: "`winget list` 실행 중…"
+env.winget_entries:
+  en: "winget: %{n} entries"
+  ko: "winget: %{n}개"
+env.winget_none:
+  en: "winget not available"
+  ko: "winget 사용 불가"
+tree.scanning:
+  en: "Scanning C: …"
+  ko: "C: 스캔 중…"
+
+# ---- log lines ----
+log.reference:
+  en: "reference list: %{n} entries (%{path})"
+  ko: "참조 목록: %{n}개 (%{path})"
+log.scan_started:
+  en: "scan started"
+  ko: "스캔 시작"
+log.scan_done:
+  en: "scan finished: %{mode} mode, %{secs} s, %{files} files %{note}"
+  ko: "스캔 완료: %{mode} 모드, %{secs}초, 파일 %{files}개 %{note}"
+log.env:
+  en: "environment: %{programs} programs, %{appx} appx packages, %{tools} dev tools"
+  ko: "환경: 프로그램 %{programs}개, appx 패키지 %{appx}개, 개발 도구 %{tools}개"
+log.plan:
+  en: "plan built in %{ms} ms — stage items / recommended: %{parts}; hidden: %{hidden}"
+  ko: "계획 %{ms}ms — 단계별 항목 / 권장: %{parts}; 숨김: %{hidden}"
+log.ai_started:
+  en: "AI started for %{n} unclear items (stage %{stage})"
+  ko: "애매한 항목 %{n}개 AI 판정 시작 (stage %{stage})"
+log.ai_done:
+  en: "AI finished (%{errors} errors, %{conflicts} disagree with the rules → hold)"
+  ko: "AI 판정 완료 (오류 %{errors}개, 규칙과 다른 %{conflicts}개 → 보류)"
+log.remember_keep:
+  en: "remembered: keep %{path}"
+  ko: "기억함: 유지 %{path}"
+log.forget:
+  en: "forgot decision for %{path}"
+  ko: "결정 지움: %{path}"
+log.hidden:
+  en: "hidden (don't show again): %{path}"
+  ko: "숨김(다시 표시 안 함): %{path}"
+log.restored:
+  en: "restored: %{path}"
+  ko: "되돌림: %{path}"
+log.del_started:
+  en: "deleting %{n} confirmed items (%{size})"
+  ko: "확인한 %{n}개 항목 삭제 시작 (%{size})"
+log.del_done:
+  en: "delete run finished: freed %{freed}, moved to Recycle Bin %{recycled}, %{skipped} files skipped; log: %{path}"
+  ko: "삭제 완료: 확보 %{freed}, 휴지통 이동 %{recycled}, 건너뛴 파일 %{skipped}개; 로그: %{path}"
+log.cancel_requested:
+  en: "cancel requested"
+  ko: "취소 요청"
+scan.walk_forced:
+  en: "Walk mode forced."
+  ko: "폴더 탐색 모드로 강제 실행했습니다."
+scan.not_admin:
+  en: "Not running as administrator: using a parallel folder walk (run as administrator for the faster MFT mode)."
+  ko: "관리자 권한이 아니어서 병렬 폴더 탐색을 사용합니다 (관리자로 실행하면 더 빠른 MFT 모드)."
+scan.mft_wrong:
+  en: "The MFT result looked wrong (%{files} files, %{listed} listed); fell back to a folder walk."
+  ko: "MFT 결과가 이상해 보여서(파일 %{files}개, %{listed}) 폴더 탐색으로 전환했습니다."
+scan.mft_failed:
+  en: "Reading the MFT failed (%{err}); fell back to a folder walk."
+  ko: "MFT 읽기에 실패해서(%{err}) 폴더 탐색으로 전환했습니다."

@@ -7,6 +7,8 @@ use std::fs;
 use std::io::Write;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT};
 
 #[derive(Clone)]
@@ -21,12 +23,42 @@ pub struct DelItem {
     pub verdict: String,
 }
 
+/// Live control of a delete run: Cancel button and progress counters.
+#[derive(Default)]
+pub struct Ctl {
+    pub cancel: AtomicBool,
+    pub freed: AtomicU64,
+    pub files: AtomicU64,
+    pub current: Mutex<String>,
+}
+
+impl Ctl {
+    pub fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct Stats {
     /// Bytes removed (permanent) or moved to the Recycle Bin (recycle mode).
     pub freed: u64,
     pub files: u64,
     pub failures: Vec<(String, String)>,
+    ctl: Option<Arc<Ctl>>,
+}
+
+impl Stats {
+    fn cancelled(&self) -> bool {
+        self.ctl.as_ref().is_some_and(|c| c.cancelled())
+    }
+    fn bump(&mut self, bytes: u64, files: u64) {
+        self.freed += bytes;
+        self.files += files;
+        if let Some(c) = &self.ctl {
+            c.freed.fetch_add(bytes, Ordering::Relaxed);
+            c.files.fetch_add(files, Ordering::Relaxed);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -37,6 +69,7 @@ pub struct DelOutcome {
     pub stats: Stats,
     pub complete: bool,
     pub refused: Option<String>,
+    pub cancelled: bool,
 }
 
 fn display(p: &Path) -> String {
@@ -46,8 +79,8 @@ fn display(p: &Path) -> String {
 
 fn describe(e: &std::io::Error) -> String {
     match e.raw_os_error() {
-        Some(32) | Some(33) => "locked (in use by another program)".into(),
-        Some(5) => "access denied".into(),
+        Some(32) | Some(33) => tr!("del.locked"),
+        Some(5) => tr!("del.denied"),
         _ => e.to_string(),
     }
 }
@@ -104,8 +137,7 @@ pub fn remove_tree(p: &Path, keep_root: bool, st: &mut Stats) -> bool {
     if !is_dir {
         let ok = remove_one(st, false);
         if ok {
-            st.freed += md.len();
-            st.files += 1;
+            st.bump(md.len(), 1);
         }
         return ok;
     }
@@ -113,6 +145,9 @@ pub fn remove_tree(p: &Path, keep_root: bool, st: &mut Stats) -> bool {
     match fs::read_dir(p) {
         Ok(rd) => {
             for e in rd {
+                if st.cancelled() {
+                    return false;
+                }
                 match e {
                     Ok(e) => all &= remove_tree(&e.path(), false, st),
                     Err(err) => {
@@ -145,6 +180,9 @@ fn remove_filtered(root: &Path, filter: &Filter, now: u32, mode: Mode, st: &mut 
     };
     let mut all = true;
     for e in rd.flatten() {
+        if st.cancelled() {
+            return false;
+        }
         let p = e.path();
         let Ok(md) = fs::symlink_metadata(&p) else { continue };
         let attrs = md.file_attributes();
@@ -161,10 +199,7 @@ fn remove_filtered(root: &Path, filter: &Filter, now: u32, mode: Mode, st: &mut 
         }
         if mode == Mode::Recycle {
             match winclean::recycle(&display(&p)) {
-                Ok(()) => {
-                    st.freed += md.len();
-                    st.files += 1;
-                }
+                Ok(()) => st.bump(md.len(), 1),
                 Err(err) => {
                     st.failures.push((display(&p), err));
                     all = false;
@@ -194,21 +229,20 @@ fn recycle_target(t: &Target, st: &mut Stats) -> bool {
     };
     let mut all = true;
     for p in paths {
+        if st.cancelled() {
+            return false;
+        }
         let d = display(&p);
         let before = winclean::measure(&d, &Filter::All);
         if !before.exists {
             continue;
         }
         match winclean::recycle(&d) {
-            Ok(()) => {
-                st.freed += before.size;
-                st.files += before.files as u64;
-            }
+            Ok(()) => st.bump(before.size, before.files as u64),
             Err(e) => {
                 // Partial moves happen when some files are locked: count what actually left.
                 let after = winclean::measure(&d, &Filter::All);
-                st.freed += before.size.saturating_sub(after.size);
-                st.files += before.files.saturating_sub(after.files) as u64;
+                st.bump(before.size.saturating_sub(after.size), before.files.saturating_sub(after.files) as u64);
                 st.failures.push((d, e));
                 all = false;
             }
@@ -223,6 +257,69 @@ fn delete_target(t: &Target, mode: Mode, st: &mut Stats) -> bool {
         (Filter::All, _) => remove_tree(&verbatim(&t.path), t.keep_root, st),
         (f, m) => remove_filtered(&verbatim(&t.path), f, crate::util::now_unix(), m, st),
     }
+}
+
+/// Programs that keep caches open: path fragment (lowercase) -> (process names, display name).
+const CACHE_OWNERS: &[(&str, &[&str], &str)] = &[
+    (r"\microsoft\edge\", &["msedge"], "Microsoft Edge"),
+    (r"\google\chrome\", &["chrome"], "Google Chrome"),
+    (r"\mozilla\firefox\", &["firefox"], "Firefox"),
+    (r"\bravesoftware\", &["brave"], "Brave"),
+    (r"\roaming\code\", &["code"], "VS Code"),
+    (r"\roaming\code - insiders\", &["code - insiders"], "VS Code Insiders"),
+    (r"\roaming\cursor\", &["cursor"], "Cursor"),
+    (r"\roaming\windsurf\", &["windsurf"], "Windsurf"),
+    (r"\roaming\antigravity", &["antigravity"], "Antigravity"),
+    (r"\roaming\vscodium\", &["vscodium"], "VSCodium"),
+    (r"\discord\", &["discord"], "Discord"),
+    (r"\slack\", &["slack"], "Slack"),
+    (r"\microsoft\teams\", &["teams", "ms-teams"], "Microsoft Teams"),
+    (r"\packages\msteams_", &["ms-teams"], "Microsoft Teams"),
+    (r"\spotify\", &["spotify"], "Spotify"),
+    (r"\jetbrains\", &["idea64", "pycharm64", "webstorm64", "rider64", "clion64", "goland64", "rustrover64"], "JetBrains IDE"),
+    (r"\google\androidstudio", &["studio64"], "Android Studio"),
+    (r"\.gradle\", &["java", "studio64"], "Gradle / Android Studio"),
+];
+
+/// Never asked to close these, even if a folder name matches.
+const SYSTEM_PROCS: &[&str] = &[
+    "explorer", "svchost", "system", "registry", "csrss", "wininit", "winlogon", "services", "lsass", "dwm",
+    "runtimebroker", "searchhost", "startmenuexperiencehost", "shellexperiencehost", "textinputhost", "ctfmon",
+    "sihost", "taskhostw", "conhost", "disk-sweeper", "microsoft", "windows", "packages",
+];
+
+/// Running programs that hold caches inside the given targets ("VS Code (code.exe)").
+pub fn running_programs<'a>(targets: impl Iterator<Item = &'a Target>) -> Vec<String> {
+    let procs = crate::env::processes();
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |s: String| {
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    };
+    for t in targets {
+        let p = format!("{}\\", crate::safety::norm(&t.path));
+        for (frag, exes, name) in CACHE_OWNERS {
+            if p.contains(frag) {
+                for e in exes.iter().filter(|e| procs.contains(**e)) {
+                    add(format!("{name} ({e}.exe)"));
+                }
+            }
+        }
+        // Generic: the first folder under AppData\Local|Roaming|LocalLow named like a running program.
+        let comps: Vec<&str> = p.split('\\').filter(|c| !c.is_empty()).collect();
+        if let Some(i) = comps.iter().position(|c| *c == "appdata") {
+            if let Some(app) = comps.get(i + 2) {
+                let n = crate::env::norm_name(app);
+                if n.len() >= 3 && !SYSTEM_PROCS.contains(&n.as_str()) {
+                    for pr in procs.iter().filter(|pr| crate::env::norm_name(pr) == n && !SYSTEM_PROCS.contains(&pr.as_str())) {
+                        add(format!("{app} ({pr}.exe)"));
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 static DRY_RUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -245,7 +342,8 @@ pub fn log_dir() -> PathBuf {
 /// Delete confirmed items one by one, writing a log. `progress(i, outcome)` after each item.
 /// Order: empty the Recycle Bin first (so recycled items of this run are not purged with it),
 /// then each item; a service named by an item is stopped before and restarted after it.
-pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (Vec<DelOutcome>, PathBuf) {
+/// `ctl.cancel` stops at the next file; the remaining items are reported as cancelled.
+pub fn run(items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &DelOutcome)) -> (Vec<DelOutcome>, PathBuf) {
     let dir = log_dir();
     let _ = fs::create_dir_all(&dir);
     let log_path = dir.join(format!("delete-{}.log", chrono::Local::now().format("%Y%m%d-%H%M%S")));
@@ -262,17 +360,22 @@ pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (
     for (n, &i) in order.iter().enumerate() {
         let it = &items[i];
         let time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
-        let mut st = Stats::default();
+        let mut st = Stats { ctl: Some(ctl.clone()), ..Default::default() };
         let mut refused = None;
         let mut complete = true;
         let mut notes = Vec::new();
-        if it.mode == Mode::EmptyRecycleBin {
+        *ctl.current.lock().unwrap() = it.title.clone();
+        let skipped_by_cancel = ctl.cancelled();
+        if skipped_by_cancel {
+            refused = Some(tr!("del.cancelled"));
+            complete = false;
+        } else if it.mode == Mode::EmptyRecycleBin {
             if dry_run() {
-                refused = Some("dry run: nothing deleted".to_string());
+                refused = Some(tr!("del.dry_run"));
                 complete = false;
             } else {
                 match winclean::empty_recycle_bin() {
-                    Ok(()) => st.freed = it.size,
+                    Ok(()) => st.bump(it.size, 0),
                     Err(e) => {
                         st.failures.push(("Recycle Bin".into(), e));
                         complete = false;
@@ -288,7 +391,7 @@ pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (
                 }
             }
             if refused.is_none() && dry_run() {
-                refused = Some("dry run: nothing deleted".to_string());
+                refused = Some(tr!("del.dry_run"));
             }
             if refused.is_some() {
                 complete = false;
@@ -309,7 +412,9 @@ pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (
                 }
             }
         }
+        let cancelled = skipped_by_cancel || (refused.is_none() && !complete && ctl.cancelled());
         let result = match (&refused, complete) {
+            _ if cancelled => "CANCELLED",
             (Some(_), _) => "REFUSED",
             (None, true) if it.mode == Mode::Recycle => "recycled",
             (None, true) => "deleted",
@@ -334,7 +439,8 @@ pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (
         for (p, e) in &st.failures {
             w(format!("\t\tskipped: {p}\t{e}"));
         }
-        let o = DelOutcome { cand: it.cand, path: it.title.clone(), mode: it.mode, stats: st, complete, refused };
+        st.ctl = None;
+        let o = DelOutcome { cand: it.cand, path: it.title.clone(), mode: it.mode, stats: st, complete, refused, cancelled };
         progress(n, &o);
         outcomes.push(o);
     }
@@ -385,7 +491,7 @@ mod tests {
 
         let path = victim.to_string_lossy().to_string();
         let item = item(vec![Target { path: path.clone(), keep_root: false, filter: Filter::All }], Mode::Permanent);
-        let (out, log) = run(std::slice::from_ref(&item), |_, _| {});
+        let (out, log) = run(std::slice::from_ref(&item), Arc::default(), |_, _| {});
         let o = &out[0];
         assert!(o.refused.is_none(), "refused: {:?}", o.refused);
         assert!(!o.complete);
@@ -399,7 +505,7 @@ mod tests {
         assert!(log.exists());
 
         drop(guard);
-        let (out, _) = run(&[item], |_, _| {});
+        let (out, _) = run(&[item], Arc::default(), |_, _| {});
         assert!(out[0].complete, "{:?}", out[0].stats.failures);
         assert!(!victim.exists());
         assert!(outside.join("keep.txt").exists());
@@ -416,7 +522,7 @@ mod tests {
         // Only paths the safety gate refuses (never a deletable real folder).
         for (p, keep) in [(r"C:\Windows\System32", true), (r"C:\Windows\Installer", true), (r"C:\Windows\Temp", false), (r"C:\marmot", false)] {
             let it = item(vec![Target { path: p.into(), keep_root: keep, filter: Filter::All }], Mode::Permanent);
-            let (out, _) = run(&[it], |_, _| {});
+            let (out, _) = run(&[it], Arc::default(), |_, _| {});
             assert!(out[0].refused.is_some(), "{p} was not refused");
         }
         // One bad target refuses the whole item.
@@ -427,8 +533,41 @@ mod tests {
             ],
             Mode::Permanent,
         );
-        let (out, _) = run(&[it], |_, _| {});
+        let (out, _) = run(&[it], Arc::default(), |_, _| {});
         assert!(out[0].refused.is_some());
+    }
+
+    #[test]
+    fn cancel_stops_and_reports() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-c-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        std::env::set_var("DISK_SWEEPER_LOG_DIR", base.join("logs"));
+        let a = base.join("a");
+        let b = base.join("b");
+        for d in [&a, &b] {
+            fs::create_dir_all(d).unwrap();
+            for i in 0..20 {
+                fs::write(d.join(format!("f{i}.tmp")), b"x").unwrap();
+            }
+        }
+        let t = |p: &PathBuf| Target { path: p.to_string_lossy().into(), keep_root: false, filter: Filter::All };
+        // Cancel pressed after the first item: the second one is not touched.
+        let ctl = Arc::new(Ctl::default());
+        let c2 = ctl.clone();
+        let (out, _) = run(&[item(vec![t(&a)], Mode::Permanent), item(vec![t(&b)], Mode::Permanent)], ctl.clone(), move |_, _| {
+            c2.cancel.store(true, Ordering::Relaxed)
+        });
+        assert!(out[0].complete && !a.exists());
+        assert!(out[1].cancelled && out[1].refused.is_some());
+        assert_eq!(fs::read_dir(&b).unwrap().count(), 20, "cancelled item was touched");
+        assert_eq!(ctl.files.load(Ordering::Relaxed), 20);
+        // Cancel already set: remove_tree stops before the first file.
+        let ctl = Arc::new(Ctl::default());
+        ctl.cancel.store(true, Ordering::Relaxed);
+        let mut st = Stats { ctl: Some(ctl), ..Default::default() };
+        assert!(!remove_tree(&verbatim(&b.to_string_lossy()), false, &mut st));
+        assert_eq!(fs::read_dir(&b).unwrap().count(), 20);
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -452,7 +591,7 @@ mod tests {
         }
         let filter = Filter::OlderThan { days: 30, exts: vec![".log".into()] };
         let it = item(vec![Target { path: logs.to_string_lossy().into(), keep_root: true, filter }], Mode::Permanent);
-        let (out, _) = run(&[it], |_, _| {});
+        let (out, _) = run(&[it], Arc::default(), |_, _| {});
         assert!(out[0].complete && out[0].refused.is_none(), "{:?} {:?}", out[0].refused, out[0].stats.failures);
         assert!(!old.exists() && !nested_old.exists());
         assert!(new.exists() && other.exists(), "filter deleted too much");
@@ -464,7 +603,7 @@ mod tests {
         fs::write(rb.join("inner").join("x.bin"), vec![1u8; 1000]).unwrap();
         fs::write(rb.join("y.txt"), b"y").unwrap();
         let it = item(vec![Target { path: rb.to_string_lossy().into(), keep_root: true, filter: Filter::All }], Mode::Recycle);
-        let (out, _) = run(&[it], |_, _| {});
+        let (out, _) = run(&[it], Arc::default(), |_, _| {});
         assert!(out[0].complete, "{:?}", out[0].stats.failures);
         assert_eq!(out[0].stats.freed, 1001);
         assert!(rb.exists() && fs::read_dir(&rb).unwrap().next().is_none());

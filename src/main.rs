@@ -1,5 +1,14 @@
 #![windows_subsystem = "windows"]
 
+// UI strings live in locales/app.yml (Korean + English). `tr!` = translated String.
+rust_i18n::i18n!("locales", fallback = "en");
+
+macro_rules! tr {
+    ($($t:tt)*) => {
+        rust_i18n::t!($($t)*).to_string()
+    };
+}
+
 mod ai;
 mod app;
 mod bcu;
@@ -9,6 +18,7 @@ mod mft;
 mod reference;
 mod safety;
 mod scan;
+mod settings;
 mod stages;
 mod tree;
 mod util;
@@ -22,7 +32,10 @@ fn main() {
     if args.iter().any(|a| a == "--dry-run") {
         delete::set_dry_run();
     }
+    let lang_arg = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)).cloned();
     if args.iter().any(|a| a == "--smoke") {
+        // Headless output defaults to English unless --lang is given.
+        settings::apply_lang(lang_arg.as_deref().unwrap_or("en"));
         unsafe {
             windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS);
         }
@@ -37,11 +50,29 @@ fn main() {
             .with_title("disk-sweeper"),
         ..Default::default()
     };
-    let _ = eframe::run_native("disk-sweeper", options, Box::new(|cc| Ok(Box::new(app::App::new(cc)))));
+    // A GUI app has no console: record panics and a failed window in logs\error.log.
+    std::panic::set_hook(Box::new(|info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        write_error_log(&format!("panic: {info}\n{bt}"));
+    }));
+    if let Err(e) = eframe::run_native("disk-sweeper", options, Box::new(|cc| Ok(Box::new(app::App::new(cc))))) {
+        write_error_log(&format!("window error: {e}"));
+    }
+}
+
+fn write_error_log(msg: &str) {
+    let dir = delete::log_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let line = format!("[{}] {msg}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S"));
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("error.log")) {
+        let _ = f.write_all(line.as_bytes());
+    }
+    eprintln!("{msg}");
 }
 
 /// Headless check: scan, detect environment, build the stage plan (no deletion ever).
-/// `--smoke [--walk] [--top N] [--ai N]`
+/// `--smoke [--walk] [--top N] [--ai N] [--lang ko|en]`
 fn smoke(args: &[String]) {
     let num = |flag: &str| -> Option<usize> {
         args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
@@ -73,15 +104,16 @@ fn smoke(args: &[String]) {
     );
     let reference = reference::Reference::load();
     println!("reference list: {} entries ({})", reference.doc.entries.len(), reference.file_path().display());
-    let mut plan = stages::build(&r.tree, &env, &reference, r.recycle, util::is_admin());
-    println!("plan built in {} ms", plan.build_ms);
+    let excluded = settings::ExcludeList::load().keys();
+    let mut plan = stages::build(&r.tree, &env, &reference, &excluded, r.recycle, util::is_admin());
+    println!("plan built in {} ms ({} hidden by \"don't show again\")", plan.build_ms, plan.hidden);
 
     if let Some(n) = num("--ai") {
         let jobs: Vec<ai::Job> = plan
             .cands
             .iter()
             .enumerate()
-            .filter(|(_, c)| c.needs_ai() && !matches!(c.ai, ai::AiState::Done { .. }))
+            .filter(|(_, c)| c.needs_ai() && !matches!(&c.ai, ai::AiState::Done { lang, .. } if *lang == rust_i18n::locale().to_string()))
             .take(n)
             .map(|(i, c)| ai::Job::from_candidate(i, c))
             .collect();
@@ -108,7 +140,7 @@ fn smoke(args: &[String]) {
         total_rec += rec;
         println!(
             "\n== {} — recommended {}, listed {} in {} items{}{}",
-            stages::STAGES[s as usize].0,
+            stages::stage_title(s),
             gb(rec),
             gb(all),
             v.len(),
