@@ -42,6 +42,16 @@ struct RunSummary {
     total: u64,
 }
 
+/// The logo (assets/icon.png, made from assets/disk-sweeper.png by tools/make_icon.py).
+pub const LOGO_PNG: &[u8] = include_bytes!("../assets/icon.png");
+
+fn load_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let icon = eframe::icon_data::from_png_bytes(LOGO_PNG).ok()?;
+    let img = egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba);
+    let opts = egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR };
+    Some(ctx.load_texture("logo", img, opts))
+}
+
 const RED: Color32 = Color32::from_rgb(230, 90, 70);
 const ORANGE: Color32 = Color32::from_rgb(230, 160, 50);
 const GREEN: Color32 = Color32::from_rgb(90, 190, 100);
@@ -78,6 +88,10 @@ pub struct App {
     excluded: ExcludeList,
     admin_prompt: bool,
     admin_prompt_never: bool,
+    /// Clicks that queued up while the UAC prompt was open are ignored until then.
+    restart_blocked_until: Option<Instant>,
+    restart_note: Option<String>,
+    logo: Option<egui::TextureHandle>,
 
     scan_rx: Option<Receiver<ScanResult>>,
     scan_started: Option<Instant>,
@@ -162,8 +176,15 @@ impl App {
             tab: Tab::Start,
             admin,
             force_walk: false,
-            admin_prompt: !admin && settings.ask_admin && !args.iter().any(|a| a == "--no-admin-prompt"),
+            // Never inside the elevated relaunch: a failed elevation must not loop back here.
+            admin_prompt: !admin
+                && settings.ask_admin
+                && !args.iter().any(|a| a == "--no-admin-prompt")
+                && crate::instance::elevated_from(&args).is_none(),
             admin_prompt_never: false,
+            restart_blocked_until: None,
+            restart_note: None,
+            logo: load_logo(&cc.egui_ctx),
             settings,
             excluded: ExcludeList::load(),
             scan_rx: None,
@@ -485,16 +506,32 @@ impl App {
         (rec, all, live().count(), admin)
     }
 
-    fn restart_as_admin(&mut self, ctx: &egui::Context) {
-        if crate::util::relaunch_as_admin() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        } else {
-            self.log(tr!("admin.relaunch_failed"));
+    /// Work that must not be cut off by the relaunch (it exits this process).
+    fn restart_blocked(&self) -> bool {
+        self.ai_rx.is_some() || self.del_rx.is_some() || self.official_rx.is_some()
+    }
+
+    fn restart_as_admin(&mut self) {
+        if self.restart_blocked_until.is_some_and(|t| Instant::now() < t) || self.restart_blocked() {
+            return;
         }
+        if crate::util::relaunch_as_admin() {
+            // Exit right away. Closing through the viewport only happens on a later frame,
+            // and clicks queued while the UAC prompt was open could start a second elevated
+            // copy before that. The new process waits for this one to exit, then opens.
+            std::process::exit(0);
+        }
+        // UAC declined (or the launch failed): keep this window, stay in walk mode.
+        self.restart_blocked_until = Some(Instant::now() + Duration::from_secs(2));
+        self.restart_note = Some(tr!("admin.relaunch_failed"));
+        self.log(tr!("admin.relaunch_failed"));
     }
 
     fn top_panel(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
+            if let Some(logo) = &self.logo {
+                ui.add(egui::Image::new((logo.id(), egui::vec2(28.0, 28.0))));
+            }
             ui.heading("disk-sweeper");
             if delete::dry_run() {
                 ui.label(RichText::new(tr!("top.dry_run")).color(RED).strong());
@@ -510,8 +547,13 @@ impl App {
                 ui.label(RichText::new(tr!("top.admin_yes")).color(GREEN));
             } else {
                 ui.label(RichText::new(tr!("top.admin_no")).color(ORANGE));
-                if ui.button(tr!("top.restart_admin")).clicked() {
-                    self.restart_as_admin(ctx);
+                let ok = !self.restart_blocked();
+                let b = ui.add_enabled(ok, egui::Button::new(tr!("top.restart_admin")));
+                if b.on_disabled_hover_text(tr!("admin.busy")).clicked() {
+                    self.restart_as_admin();
+                }
+                if let Some(n) = &self.restart_note {
+                    ui.label(RichText::new(n).color(ORANGE).small());
                 }
             }
             if scanning {
@@ -1202,7 +1244,7 @@ impl App {
                 self.settings.save();
             }
             if restart {
-                self.restart_as_admin(ctx);
+                self.restart_as_admin();
             } else {
                 self.log(tr!("admin.declined"));
             }

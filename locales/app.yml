@@ -753,8 +753,8 @@ admin.declined:
   en: "continuing without administrator rights (walk mode)"
   ko: "관리자 권한 없이 계속합니다(walk 모드)"
 admin.relaunch_failed:
-  en: "restart as administrator was cancelled or failed"
-  ko: "관리자로 다시 시작이 취소되었거나 실패했습니다"
+  en: "Restart as administrator was cancelled or failed; continuing without it."
+  ko: "관리자로 다시 시작이 취소되었거나 실패했습니다. 지금 권한으로 계속합니다."
 
 confirm.title:
   en: "Confirm deletion"
@@ -962,3 +962,6 @@ scan.mft_wrong:
 scan.mft_failed:
   en: "Reading the MFT failed (%{err}); fell back to a folder walk."
   ko: "MFT 읽기에 실패해서(%{err}) 폴더 탐색으로 전환했습니다."
+admin.busy:
+  en: "Wait until the AI check, the delete run or the Windows tool has finished."
+  ko: "AI 확인, 삭제 작업 또는 Windows 도구가 끝난 뒤에 다시 시작할 수 있습니다."

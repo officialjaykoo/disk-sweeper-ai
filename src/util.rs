@@ -122,22 +122,70 @@ pub fn recycle_bin_size(root: &str) -> u64 {
     }
 }
 
-/// Relaunch this exe elevated ("Run as administrator"). Returns true if launched.
+/// Quote one argument for a Windows command line (CommandLineToArgvW rules).
+fn quote_arg(a: &str) -> String {
+    if !a.is_empty() && !a.contains([' ', '\t', '"']) {
+        return a.to_string();
+    }
+    let mut out = String::from("\"");
+    let mut slashes = 0;
+    for c in a.chars() {
+        match c {
+            '\\' => slashes += 1,
+            '"' => {
+                out.push_str(&"\\".repeat(slashes * 2 + 1));
+                out.push('"');
+                slashes = 0;
+            }
+            _ => {
+                out.push_str(&"\\".repeat(slashes));
+                out.push(c);
+                slashes = 0;
+            }
+        }
+    }
+    out.push_str(&"\\".repeat(slashes * 2));
+    out.push('"');
+    out
+}
+
+/// Relaunch this exe elevated ("Run as administrator") with the same arguments plus
+/// `--elevated-from <this pid>`. Returns false if UAC was declined or the launch failed.
+/// `DISK_SWEEPER_TEST_RELAUNCH_VERB=open` relaunches without UAC (tests only).
 pub fn relaunch_as_admin() -> bool {
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     let Ok(exe) = std::env::current_exe() else { return false };
+    let mut args: Vec<String> = Vec::new();
+    let mut it = std::env::args().skip(1);
+    while let Some(a) = it.next() {
+        if a == "--elevated-from" {
+            it.next();
+        } else {
+            args.push(a);
+        }
+    }
+    args.push("--elevated-from".into());
+    args.push(std::process::id().to_string());
+    let params = to_wide(&args.iter().map(|a| quote_arg(a)).collect::<Vec<_>>().join(" "));
     let exe = to_wide(&exe.to_string_lossy());
-    let verb = to_wide("runas");
+    let verb = to_wide(&std::env::var("DISK_SWEEPER_TEST_RELAUNCH_VERB").unwrap_or_else(|_| "runas".into()));
     let r = unsafe {
-        ShellExecuteW(
-            std::ptr::null_mut(),
-            verb.as_ptr(),
-            exe.as_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            SW_SHOWNORMAL,
-        )
+        ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), exe.as_ptr(), params.as_ptr(), std::ptr::null(), SW_SHOWNORMAL)
     };
     r as isize > 32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quote_arg;
+
+    #[test]
+    fn quoting_for_relaunch() {
+        assert_eq!(quote_arg("--dry-run"), "--dry-run");
+        assert_eq!(quote_arg("stage 1"), "\"stage 1\"");
+        assert_eq!(quote_arg(""), "\"\"");
+        assert_eq!(quote_arg(r"C:\a b\"), r#""C:\a b\\""#);
+        assert_eq!(quote_arg(r#"say "hi""#), r#""say \"hi\"""#);
+    }
 }

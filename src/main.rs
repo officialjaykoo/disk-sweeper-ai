@@ -14,6 +14,7 @@ mod app;
 mod bcu;
 mod delete;
 mod env;
+mod instance;
 mod mft;
 mod reference;
 mod safety;
@@ -42,12 +43,20 @@ fn main() {
         smoke(&args);
         return;
     }
+    // One window at a time: a second launch raises the running one instead.
+    if !instance::acquire(&args) {
+        return;
+    }
+    let mut viewport = eframe::egui::ViewportBuilder::default()
+        .with_inner_size([1400.0, 820.0])
+        .with_maximized(true)
+        .with_min_inner_size([900.0, 500.0])
+        .with_title("disk-sweeper");
+    if let Ok(icon) = eframe::icon_data::from_png_bytes(app::LOGO_PNG) {
+        viewport = viewport.with_icon(std::sync::Arc::new(icon));
+    }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_inner_size([1400.0, 820.0])
-            .with_maximized(true)
-            .with_min_inner_size([900.0, 500.0])
-            .with_title("disk-sweeper"),
+        viewport,
         ..Default::default()
     };
     // A GUI app has no console: record panics and a failed window in logs\error.log.

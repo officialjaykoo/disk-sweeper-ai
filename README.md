@@ -24,10 +24,18 @@ cargo build --release
 
 결과물: `C:\disk-sweeper\target\release\disk-sweeper.exe` (단일 파일)
 
+- 아이콘: 원본 로고 `assets\disk-sweeper.png` → `python tools/make_icon.py`(Pillow)로 모서리를 투명하게 한
+  `assets\icon.ico`(16/24/32/48/64/256)와 `assets\icon.png`를 만듭니다. `build.rs`가 ico를 exe 아이콘으로 넣고,
+  png는 창/작업 표시줄 아이콘과 상단 로고로 씁니다. exe 아이콘을 넣으려면 리소스 컴파일러가 필요합니다
+  (gnu 툴체인: windres(WinLibs/MinGW), msvc: rc.exe). 없으면 경고만 나오고 아이콘 없이 빌드됩니다.
+
 ## 실행
 
 - 일반 실행: exe 더블클릭 → 관리자가 아니면 시작할 때 **"관리자로 다시 시작"을 한 번 묻습니다**.
   거절하면 병렬 디렉터리 탐색(walk) 모드로 계속합니다. "다시 묻지 않기"는 Settings 탭에서 되돌릴 수 있습니다.
+  다시 시작하면 같은 옵션(`--dry-run` 등)으로 관리자 창이 열리고 기존 창은 바로 종료됩니다. UAC를 거절하면 기존 창이 그대로 남습니다.
+  AI 확인·삭제·Windows 도구 실행 중에는 다시 시작할 수 없습니다.
+- **창은 하나만**: 이미 실행 중이면 새로 실행해도 기존 창을 앞으로 가져오고 종료합니다.
 - **MFT 모드(가장 빠름)**: 위 질문에서 다시 시작, 또는 exe 우클릭 → **"관리자 권한으로 실행"**.
   [ntfs-reader](https://crates.io/crates/ntfs-reader) 크레이트로 $MFT를 직접 읽습니다. 결과 검증(파일 수/용량)에
   실패하면 자동으로 walk 모드로 돌아갑니다. 관리자 권한이면 `C:\Windows` 정리 항목(Stage 0 tier a)도 체크할 수 있습니다.
