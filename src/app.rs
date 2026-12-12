@@ -4,7 +4,8 @@ use crate::env::{self, EnvInfo};
 use crate::reference::Reference;
 use crate::scan::{self, ScanResult};
 use crate::settings::{self, ExcludeList, Settings, LANGS};
-use crate::stages::{self, stage_desc, stage_title, Candidate, InfoItem, Mode as DelMode, Plan, TierB};
+use crate::stages::{self, stage_desc, stage_title, Candidate, InfoItem, Kind, Mode as DelMode, Plan, TierB};
+use egui_phosphor::regular as icon;
 use crate::tree::ROOT;
 use crate::util::{fmt_count, fmt_date, fmt_size};
 use crate::winclean::Official;
@@ -57,12 +58,126 @@ const ORANGE: Color32 = Color32::from_rgb(230, 160, 50);
 const GREEN: Color32 = Color32::from_rgb(90, 190, 100);
 const BLUE: Color32 = Color32::from_rgb(110, 160, 230);
 
+const YELLOW: Color32 = Color32::from_rgb(225, 185, 50);
+const GREY: Color32 = Color32::from_rgb(150, 150, 150);
+
+/// Delete green, hold yellow, keep blue (info items are grey).
 fn verdict_color(v: Verdict) -> Color32 {
     match v {
-        Verdict::Delete => RED,
-        Verdict::Hold => ORANGE,
-        Verdict::Keep => GREEN,
+        Verdict::Delete => GREEN,
+        Verdict::Hold => YELLOW,
+        Verdict::Keep => BLUE,
     }
+}
+
+fn kind_icon(k: Kind) -> &'static str {
+    match k {
+        Kind::Cache => icon::DATABASE,
+        Kind::Browser => icon::BROWSER,
+        Kind::Build => icon::HAMMER,
+        Kind::Leftover => icon::GHOST,
+        Kind::Toolchain => icon::WRENCH,
+        Kind::Temp => icon::CLOCK_COUNTER_CLOCKWISE,
+        Kind::Logs => icon::FILE_TEXT,
+        Kind::RecycleBin => icon::TRASH,
+        Kind::Windows => icon::WINDOWS_LOGO,
+        Kind::BigFile => icon::HARD_DRIVES,
+    }
+}
+
+fn stage_icon(s: u8) -> &'static str {
+    [icon::BROOM, icon::APP_WINDOW, icon::TOOLBOX, icon::CODE][s.min(3) as usize]
+}
+
+/// Small coloured pill (verdict).
+fn badge(ui: &mut egui::Ui, text: &str, color: Color32) {
+    egui::Frame::new()
+        .fill(color.gamma_multiply(0.15))
+        .stroke(egui::Stroke::new(1.0_f32, color))
+        .corner_radius(9.0)
+        .inner_margin(egui::Margin::symmetric(8, 1))
+        .show(ui, |ui| ui.label(RichText::new(text).color(color).strong().size(12.5)));
+}
+
+/// One sidebar entry: icon, title and an optional second line. Returns true when clicked.
+fn nav_item(ui: &mut egui::Ui, selected: bool, ic: &str, title: &str, sub: Option<&str>) -> bool {
+    let h = if sub.is_some() { 46.0 } else { 32.0 };
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, title));
+    let v = ui.visuals();
+    let bg = if selected {
+        v.selection.bg_fill
+    } else if resp.hovered() {
+        v.widgets.hovered.weak_bg_fill
+    } else {
+        Color32::TRANSPARENT
+    };
+    let p = ui.painter_at(rect);
+    p.rect_filled(rect, 6.0, bg);
+    let fg = if selected { v.selection.stroke.color } else { v.text_color() };
+    p.text(rect.left_center() + egui::vec2(12.0, 0.0), Align2::LEFT_CENTER, ic, egui::FontId::proportional(20.0), fg);
+    let x = rect.left() + 44.0;
+    match sub {
+        Some(sub) => {
+            p.text(egui::pos2(x, rect.top() + 15.0), Align2::LEFT_CENTER, title, egui::FontId::proportional(14.5), fg);
+            let sc = if selected { fg } else { v.weak_text_color() };
+            p.text(egui::pos2(x, rect.bottom() - 13.0), Align2::LEFT_CENTER, sub, egui::FontId::proportional(12.0), sc);
+        }
+        None => {
+            p.text(egui::pos2(x, rect.center().y), Align2::LEFT_CENTER, title, egui::FontId::proportional(14.5), fg);
+        }
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
+/// Card text: a short name for the first line and the path for the second.
+fn card_text(c: &Candidate) -> (String, String) {
+    let leaf = |p: &str| p.trim_end_matches('\\').rsplit('\\').next().unwrap_or(p).to_string();
+    if c.stage == 3 {
+        return (format!("{} · {}", leaf(&c.owner), c.category), c.key.clone());
+    }
+    // Stage 0 categories already name the thing ("Windows logs", "Microsoft Edge cache").
+    if c.stage == 0 {
+        return (c.category.clone(), c.title.clone());
+    }
+    if let Some((who, path)) = c.title.split_once(": ") {
+        if !who.contains('\\') {
+            return (format!("{who} · {}", c.category), path.to_string());
+        }
+    }
+    // `…\.gradle\{cache parts}`: name the tool, not the placeholder.
+    let mut name = leaf(&c.title);
+    if name.starts_with('{') || name.starts_with('*') {
+        name = if c.owner.is_empty() { leaf(c.title.rsplit_once('\\').map(|(p, _)| p).unwrap_or(&c.title)) } else { c.owner.clone() };
+    }
+    (format!("{name} · {}", c.category), c.title.clone())
+}
+
+/// Second card line: path (dim) then the reason.
+fn card_line2(ui: &egui::Ui, path: &str, reason: &str, reason_color: Option<Color32>) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    let font = egui::FontId::proportional(12.5);
+    job.append(path, 0.0, egui::TextFormat { font_id: font.clone(), color: ui.visuals().weak_text_color(), ..Default::default() });
+    job.append(
+        &format!("    {reason}"),
+        0.0,
+        egui::TextFormat { font_id: font, color: reason_color.unwrap_or(ui.visuals().text_color()), ..Default::default() },
+    );
+    job
+}
+
+const CARD_H: f32 = 54.0;
+
+/// Paint the card background and return the inner rect (left accent bar in `accent`).
+fn card_frame(ui: &mut egui::Ui, accent: Color32) -> (egui::Rect, egui::Response) {
+    let (full, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), CARD_H), Sense::click());
+    let rect = full.shrink2(egui::vec2(0.0, 2.0)); // small gap between cards
+    let v = ui.visuals();
+    let fill = if resp.hovered() { v.widgets.hovered.weak_bg_fill } else { v.faint_bg_color };
+    ui.painter().rect_filled(rect, 6.0, fill);
+    let bar = egui::Rect::from_min_size(rect.min, egui::vec2(4.0, rect.height()));
+    ui.painter().rect_filled(bar, egui::CornerRadius { nw: 6, sw: 6, ne: 0, se: 0 }, accent);
+    (rect.shrink2(egui::vec2(10.0, 5.0)), resp)
 }
 
 fn verdict_label(v: Verdict) -> String {
@@ -92,6 +207,9 @@ pub struct App {
     restart_blocked_until: Option<Instant>,
     restart_note: Option<String>,
     logo: Option<egui::TextureHandle>,
+    /// Maximize on the first frame: a window created maximized keeps its start size at
+    /// 125% display scaling, so the bottom bar ends up behind the taskbar.
+    maximized: bool,
 
     scan_rx: Option<Receiver<ScanResult>>,
     scan_started: Option<Instant>,
@@ -157,6 +275,8 @@ fn setup_fonts(ctx: &egui::Context) {
             }
         }
     }
+    // Phosphor icons (bundled with egui-phosphor; not a system font).
+    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
     ctx.set_fonts(fonts);
 }
 
@@ -185,6 +305,7 @@ impl App {
             restart_blocked_until: None,
             restart_note: None,
             logo: load_logo(&cc.egui_ctx),
+            maximized: false,
             settings,
             excluded: ExcludeList::load(),
             scan_rx: None,
@@ -528,25 +649,26 @@ impl App {
     }
 
     fn top_panel(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
             if let Some(logo) = &self.logo {
-                ui.add(egui::Image::new((logo.id(), egui::vec2(28.0, 28.0))));
+                ui.add(egui::Image::new((logo.id(), egui::vec2(30.0, 30.0))));
             }
-            ui.heading("disk-sweeper");
+            ui.label(RichText::new("disk-sweeper").size(20.0).strong());
             if delete::dry_run() {
-                ui.label(RichText::new(tr!("top.dry_run")).color(RED).strong());
+                badge(ui, &tr!("top.dry_run"), RED);
             }
             ui.separator();
             let scanning = self.scan_rx.is_some();
-            if ui.add_enabled(!scanning && self.del_rx.is_none(), egui::Button::new(tr!("top.scan"))).clicked() {
+            if ui.add_enabled(!scanning && self.del_rx.is_none(), egui::Button::new(format!("{}  {}", icon::ARROWS_CLOCKWISE, tr!("top.scan")))).clicked() {
                 self.start_scan(ctx);
             }
             ui.checkbox(&mut self.force_walk, tr!("top.force_walk"));
             ui.separator();
             if self.admin {
-                ui.label(RichText::new(tr!("top.admin_yes")).color(GREEN));
+                ui.label(RichText::new(format!("{} {}", icon::SHIELD_CHECK, tr!("top.admin_yes"))).color(GREEN));
             } else {
-                ui.label(RichText::new(tr!("top.admin_no")).color(ORANGE));
+                ui.label(RichText::new(format!("{} {}", icon::SHIELD_WARNING, tr!("top.admin_no"))).color(ORANGE));
                 let ok = !self.restart_blocked();
                 let b = ui.add_enabled(ok, egui::Button::new(tr!("top.restart_admin")));
                 if b.on_disabled_hover_text(tr!("admin.busy")).clicked() {
@@ -567,44 +689,103 @@ impl App {
                 ui.label(tr!("top.planning"));
             }
         });
+        ui.add_space(2.0);
+        // Always visible: how full C: is and how much can be reclaimed.
+        ui.horizontal(|ui| {
+            let (total, free, used_pct) = disk_now();
+            let color = if used_pct >= 90.0 {
+                RED
+            } else if used_pct >= 80.0 {
+                YELLOW
+            } else {
+                GREEN
+            };
+            let rec: u64 = (0..4).map(|s| self.stage_sums(s).0).sum();
+            let rec_text = RichText::new(format!("{}  {}", icon::SPARKLE, tr!("top.reclaimable", size = gb(rec)))).size(17.0).strong().color(GREEN);
+            let w = (ui.available_width() - 330.0).max(240.0);
+            let text = tr!(
+                "top.disk",
+                used = fmt_size(total.saturating_sub(free)),
+                total = fmt_size(total),
+                pct = format!("{used_pct:.0}"),
+                free = fmt_size(free)
+            );
+            ui.label(RichText::new(icon::HARD_DRIVE).size(22.0));
+            ui.add(
+                ProgressBar::new((used_pct / 100.0) as f32)
+                    .desired_width(w)
+                    .desired_height(24.0)
+                    .fill(color)
+                    .text(RichText::new(text).strong().color(if used_pct >= 40.0 { Color32::WHITE } else { ui.visuals().strong_text_color() })),
+            );
+            ui.add_space(8.0);
+            ui.label(rec_text).on_hover_text(tr!("top.reclaimable_hover"));
+        });
         if let Some(s) = &self.scan {
             let used = s.used();
-            let frac = used as f32 / s.total.max(1) as f32;
-            ui.add(ProgressBar::new(frac).text(tr!(
-                "top.disk",
-                used = fmt_size(used),
-                total = fmt_size(s.total),
-                pct = format!("{:.0}", frac * 100.0),
-                free = fmt_size(s.free)
-            )));
             let listed = s.tree.node(ROOT).size;
             ui.horizontal_wrapped(|ui| {
                 let mode = if s.mode == scan::Mode::Mft { tr!("top.mode_mft") } else { tr!("top.mode_walk") };
-                ui.label(RichText::new(tr!("top.scanned", secs = format!("{:.2}", s.elapsed.as_secs_f64()), mode = mode)).strong());
-                ui.label(tr!(
-                    "top.listed",
-                    listed = fmt_size(listed),
-                    files = fmt_count(s.tree.file_count()),
-                    unlisted = fmt_size(used.saturating_sub(listed)),
-                    errors = s.errors
-                ));
+                ui.label(RichText::new(tr!("top.scanned", secs = format!("{:.2}", s.elapsed.as_secs_f64()), mode = mode)).small().strong());
+                ui.label(
+                    RichText::new(tr!(
+                        "top.listed",
+                        listed = fmt_size(listed),
+                        files = fmt_count(s.tree.file_count()),
+                        unlisted = fmt_size(used.saturating_sub(listed)),
+                        errors = s.errors
+                    ))
+                    .small()
+                    .weak(),
+                );
                 if let Some(n) = &s.note {
-                    ui.label(RichText::new(n).weak());
+                    ui.label(RichText::new(n).small().weak());
                 }
             });
         }
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.tab, Tab::Start, tr!("tab.start"));
-            for s in 0..4u8 {
+        ui.add_space(2.0);
+    }
+
+    /// Left navigation: stages first, then the tools.
+    fn sidebar(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(8.0);
+        let stage_sub: Vec<String> = (0..4u8)
+            .map(|s| {
                 let (rec, _, n, _) = self.stage_sums(s);
-                ui.selectable_value(&mut self.tab, Tab::Stage(s), tr!("tab.stage", n = s, items = n, size = gb(rec)));
+                tr!("nav.stage_sub", size = gb(rec), n = n)
+            })
+            .collect();
+        let info_size: u64 = self.info.iter().map(|i| i.size).sum();
+        let info_sub = tr!("nav.info_sub", n = self.info.len(), size = gb(info_size));
+        let mut go = None;
+        if nav_item(ui, self.tab == Tab::Start, icon::HOUSE, &tr!("tab.start"), None) {
+            go = Some(Tab::Start);
+        }
+        ui.add_space(4.0);
+        for s in 0..4u8 {
+            if nav_item(ui, self.tab == Tab::Stage(s), stage_icon(s), &stage_title(s), Some(&stage_sub[s as usize])) {
+                go = Some(Tab::Stage(s));
             }
-            ui.selectable_value(&mut self.tab, Tab::Info, tr!("tab.info", n = self.info.len()));
-            ui.selectable_value(&mut self.tab, Tab::Tree, tr!("tab.tree"));
-            ui.selectable_value(&mut self.tab, Tab::Environment, tr!("tab.env"));
-            ui.selectable_value(&mut self.tab, Tab::Settings, tr!("tab.settings"));
-            ui.selectable_value(&mut self.tab, Tab::Log, tr!("tab.log"));
-        });
+        }
+        if nav_item(ui, self.tab == Tab::Info, icon::INFO, &tr!("nav.info"), Some(&info_sub)) {
+            go = Some(Tab::Info);
+        }
+        ui.add_space(10.0);
+        ui.separator();
+        ui.label(RichText::new(tr!("nav.tools")).small().weak());
+        for (tab, ic, title) in [
+            (Tab::Tree, icon::TREE_STRUCTURE, tr!("tab.tree")),
+            (Tab::Environment, icon::DESKTOP, tr!("tab.env")),
+            (Tab::Settings, icon::GEAR, tr!("tab.settings")),
+            (Tab::Log, icon::SCROLL, tr!("tab.log")),
+        ] {
+            if nav_item(ui, self.tab == tab, ic, &title, None) {
+                go = Some(tab);
+            }
+        }
+        if let Some(t) = go {
+            self.tab = t;
+        }
     }
 
     fn start_tab(&mut self, ui: &mut egui::Ui) {
@@ -628,7 +809,7 @@ impl App {
                     tr_ += rec;
                     ta += all;
                     ui.label(RichText::new(stage_title(s)).strong()).on_hover_text(stage_desc(s));
-                    ui.label(RichText::new(gb(rec)).color(RED).strong().size(16.0));
+                    ui.label(RichText::new(gb(rec)).color(GREEN).strong().size(16.0));
                     let mut t = gb(all);
                     if admin > 0 && !self.admin {
                         t.push_str(&format!("  {}", tr!("start.needs_admin", size = gb(admin))));
@@ -645,7 +826,7 @@ impl App {
                     ui.end_row();
                 }
                 ui.strong(tr!("start.total"));
-                ui.label(RichText::new(gb(tr_)).color(RED).strong().size(16.0));
+                ui.label(RichText::new(gb(tr_)).color(GREEN).strong().size(16.0));
                 ui.label(gb(ta));
                 ui.end_row();
             });
@@ -678,7 +859,7 @@ impl App {
     }
 
     fn official_panel(&mut self, ui: &mut egui::Ui) {
-        egui::CollapsingHeader::new(RichText::new(tr!("official.heading")).strong()).default_open(true).show(ui, |ui| {
+        egui::CollapsingHeader::new(RichText::new(tr!("official.heading")).strong()).default_open(false).show(ui, |ui| {
             let tb = self.tier_b.clone();
             let busy = self.official_rx.is_some();
             let hib = tb.hiberfil.map(fmt_size).unwrap_or_else(|| tr!("common.none"));
@@ -700,7 +881,7 @@ impl App {
                             _ => self.run_official(o),
                         }
                     }
-                    ui.label(format!("{why}   [{}]", o.command_line()));
+                    ui.add(egui::Label::new(why.clone()).truncate()).on_hover_text(format!("{why}\n[{}]", o.command_line()));
                     ui.end_row();
                 }
             });
@@ -839,34 +1020,59 @@ impl App {
         let mut forget: Vec<usize> = Vec::new();
         let mut hide: Vec<usize> = Vec::new();
         let cands = &mut self.cands;
-        let date_col = if stage == 3 { tr!("col.last_build") } else { tr!("col.modified") };
-        let owner_col = if stage == 3 { tr!("col.project") } else { tr!("col.owner") };
-        let headers = [String::new(), tr!("col.size"), tr!("col.verdict"), tr!("col.category"), tr!("col.path"), owner_col, date_col, tr!("col.reason")];
-        TableBuilder::new(ui)
-            .striped(true)
-            .resizable(true)
-            .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::exact(26.0))
-            .column(Column::initial(80.0))
-            .column(Column::initial(64.0))
-            .column(Column::initial(170.0).clip(true))
-            .column(Column::initial(440.0).clip(true))
-            .column(Column::initial(190.0).clip(true))
-            .column(Column::initial(86.0))
-            .column(Column::remainder().clip(true))
-            .header(22.0, |mut h| {
-                for t in headers {
-                    h.col(|ui| {
-                        ui.strong(t);
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, CARD_H, visible.len(), |ui, range| {
+            for row in range {
+                let idx = visible[row];
+                let c = &mut cands[idx];
+                let (v, reason) = c.verdict();
+                let enabled = c.tickable && c.deleted.is_none();
+                let accent = if c.deleted.is_some() { GREY } else { verdict_color(v) };
+                let (inner, card) = card_frame(ui, accent);
+                let (name, path) = card_text(c);
+                let date_word = if stage == 3 { tr!("card.last_build") } else { tr!("card.modified") };
+                let targets: Vec<String> = c
+                    .targets
+                    .iter()
+                    .take(25)
+                    .map(|t| format!("{}{}{}", t.path, if t.keep_root { tr!("common.contents_only") } else { String::new() }, t.filter.describe()))
+                    .collect();
+                let more = c.targets.len().saturating_sub(25);
+                let hover = format!(
+                    "{}\n{}{}\n{} • {} • {} {}\n{}: {}\n\n{}\n{}: {} — {}\n{}",
+                    c.title,
+                    targets.join("\n"),
+                    if more > 0 { format!("\n… +{more}") } else { String::new() },
+                    tr!("common.files", n = fmt_count(c.files as u64)),
+                    c.mode.label(),
+                    date_word,
+                    fmt_date(c.mtime),
+                    if stage == 3 { tr!("card.project") } else { tr!("card.owner") },
+                    c.owner,
+                    reason,
+                    tr!("src.rules"),
+                    verdict_label(c.rule.verdict),
+                    c.rule.reason,
+                    c.match_info
+                );
+                let mut menu = |r: egui::Response, c: &mut Candidate| {
+                    r.context_menu(|ui| {
+                        if ui.button(tr!("menu.open")).clicked() {
+                            let p = c.targets.first().map(|t| t.path.clone()).unwrap_or_else(|| c.key.clone());
+                            let _ = std::process::Command::new("explorer").arg(&p).spawn();
+                            ui.close_menu();
+                        }
+                        if ui.button(tr!("menu.hide")).on_hover_text(tr!("menu.hide_hover")).clicked() {
+                            hide.push(idx);
+                            ui.close_menu();
+                        }
+                        if c.user.is_some() && ui.button(tr!("menu.forget")).clicked() {
+                            forget.push(idx);
+                            ui.close_menu();
+                        }
                     });
-                }
-            })
-            .body(|body| {
-                body.rows(22.0, visible.len(), |mut row| {
-                    let idx = visible[row.index()];
-                    let c = &mut cands[idx];
-                    let enabled = c.tickable && c.deleted.is_none();
-                    row.col(|ui| {
+                };
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {
+                    ui.horizontal_centered(|ui| {
                         let was = c.selected;
                         let r = ui.add_enabled(enabled, egui::Checkbox::without_text(&mut c.selected));
                         if c.needs_admin && !admin {
@@ -875,90 +1081,52 @@ impl App {
                         if was && !c.selected {
                             unticked.push(idx);
                         }
-                    });
-                    row.col(|ui| {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(fmt_size(c.size)));
-                    });
-                    let (v, reason) = c.verdict();
-                    row.col(|ui| {
-                        if c.ai == AiState::Queued {
-                            ui.spinner();
-                        } else {
-                            let src = if c.user.is_some() {
-                                tr!("src.user")
-                            } else if c.rule.sure {
-                                tr!("src.rules")
-                            } else if matches!(c.ai, AiState::Done { .. }) {
-                                tr!("src.rules_ai")
-                            } else {
-                                tr!("src.unsure")
+                        ui.label(RichText::new(kind_icon(c.kind)).size(24.0).color(BLUE));
+                        ui.add_space(4.0);
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                let name_w = (ui.available_width() - 200.0).max(80.0);
+                                let mut t = RichText::new(&name).size(15.5).strong();
+                                if c.deleted.is_some() {
+                                    t = t.strikethrough().weak();
+                                }
+                                let r = ui
+                                    .allocate_ui_with_layout(egui::vec2(name_w, 22.0), Layout::left_to_right(Align::Center), |ui| {
+                                        ui.add(egui::Label::new(t).truncate().selectable(false).sense(Sense::click()))
+                                    })
+                                    .inner;
+                                menu(r.on_hover_text(&hover), c);
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.label(RichText::new(fmt_size(c.size)).size(15.5).strong());
+                                    if c.ai == AiState::Queued {
+                                        ui.spinner();
+                                    } else {
+                                        let src = if c.user.is_some() {
+                                            tr!("src.user")
+                                        } else if c.rule.sure {
+                                            tr!("src.rules")
+                                        } else if matches!(c.ai, AiState::Done { .. }) {
+                                            tr!("src.rules_ai")
+                                        } else {
+                                            tr!("src.unsure")
+                                        };
+                                        ui.scope(|ui| badge(ui, &verdict_label(v), verdict_color(v))).response.on_hover_text(src);
+                                    }
+                                });
+                            });
+                            let job = match (&c.deleted, &c.ai) {
+                                (Some(d), _) => card_line2(ui, &path, d, Some(GREEN)),
+                                (None, AiState::Error(e)) => card_line2(ui, &path, &tr!("stage.ai_error", e = e), Some(RED)),
+                                _ => card_line2(ui, &path, &reason, None),
                             };
-                            let mut t = RichText::new(verdict_label(v)).color(verdict_color(v)).strong();
-                            if !c.rule.sure && c.user.is_none() && !matches!(c.ai, AiState::Done { .. }) {
-                                t = t.italics();
-                            }
-                            ui.label(t).on_hover_text(src);
-                        }
-                    });
-                    row.col(|ui| {
-                        ui.label(&c.category);
-                    });
-                    row.col(|ui| {
-                        let mut t = RichText::new(&c.title);
-                        if c.deleted.is_some() {
-                            t = t.strikethrough().weak();
-                        }
-                        let targets: Vec<String> = c
-                            .targets
-                            .iter()
-                            .take(25)
-                            .map(|t| format!("{}{}{}", t.path, if t.keep_root { tr!("common.contents_only") } else { String::new() }, t.filter.describe()))
-                            .collect();
-                        let more = c.targets.len().saturating_sub(25);
-                        let r = ui.add(egui::Label::new(t).truncate().sense(Sense::click())).on_hover_text(format!(
-                            "{}\n{}{}\n{} • {}\n{}",
-                            c.title,
-                            targets.join("\n"),
-                            if more > 0 { format!("\n… +{more}") } else { String::new() },
-                            tr!("common.files", n = fmt_count(c.files as u64)),
-                            c.mode.label(),
-                            c.match_info
-                        ));
-                        r.context_menu(|ui| {
-                            if ui.button(tr!("menu.open")).clicked() {
-                                let p = c.targets.first().map(|t| t.path.clone()).unwrap_or_else(|| c.key.clone());
-                                let _ = std::process::Command::new("explorer").arg(&p).spawn();
-                                ui.close_menu();
-                            }
-                            if ui.button(tr!("menu.hide")).on_hover_text(tr!("menu.hide_hover")).clicked() {
-                                hide.push(idx);
-                                ui.close_menu();
-                            }
-                            if c.user.is_some() && ui.button(tr!("menu.forget")).clicked() {
-                                forget.push(idx);
-                                ui.close_menu();
-                            }
+                            let r = ui.add(egui::Label::new(job).truncate().selectable(false).sense(Sense::click()));
+                            menu(r.on_hover_text(&hover), c);
                         });
                     });
-                    row.col(|ui| {
-                        ui.add(egui::Label::new(&c.owner).truncate());
-                    });
-                    row.col(|ui| {
-                        ui.label(fmt_date(c.mtime));
-                    });
-                    row.col(|ui| {
-                        let (text, hover) = match (&c.deleted, &c.ai) {
-                            (Some(d), _) => (RichText::new(d).color(GREEN), d.clone()),
-                            (None, AiState::Error(e)) => (RichText::new(tr!("stage.ai_error", e = e)).color(RED), e.clone()),
-                            _ => (
-                                RichText::new(&reason),
-                                format!("{reason}\n\n{}: {} — {}\n{}", tr!("src.rules"), verdict_label(c.rule.verdict), c.rule.reason, c.match_info),
-                            ),
-                        };
-                        ui.add(egui::Label::new(text).truncate()).on_hover_text(hover);
-                    });
                 });
-            });
+                menu(card, c);
+            }
+        });
         // J unticked an item: remember "keep" so it is not recommended again.
         for i in unticked {
             let (key, owner) = (self.cands[i].key.clone(), self.cands[i].owner.clone());
@@ -987,58 +1155,59 @@ impl App {
     }
 
     fn info_tab(&mut self, ui: &mut egui::Ui) {
-        ui.label(tr!("info.explain"));
+        ui.horizontal_wrapped(|ui| {
+            ui.heading(tr!("nav.info"));
+            ui.label(tr!("info.explain"));
+        });
         ui.separator();
         let mut hide = None;
         let info = &self.info;
-        let headers = [tr!("col.size"), tr!("col.kind"), tr!("col.path"), tr!("col.modified"), tr!("col.note")];
-        TableBuilder::new(ui)
-            .striped(true)
-            .resizable(true)
-            .cell_layout(Layout::left_to_right(Align::Center))
-            .column(Column::initial(80.0))
-            .column(Column::initial(200.0).clip(true))
-            .column(Column::initial(560.0).clip(true))
-            .column(Column::initial(86.0))
-            .column(Column::remainder().clip(true))
-            .header(22.0, |mut h| {
-                for t in headers {
-                    h.col(|ui| {
-                        ui.strong(t);
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, CARD_H, info.len(), |ui, range| {
+            for i in range {
+                let it = &info[i];
+                let (inner, card) = card_frame(ui, GREY);
+                let leaf = it.path.trim_end_matches('\\').rsplit('\\').next().unwrap_or(&it.path).to_string();
+                let hover = format!("{}\n{} {}\n\n{}", it.path, tr!("card.modified"), fmt_date(it.mtime), it.note);
+                let menu = |r: egui::Response, hide: &mut Option<usize>| {
+                    r.context_menu(|ui| {
+                        if ui.button(tr!("menu.show")).clicked() {
+                            let _ = std::process::Command::new("explorer").arg(format!("/select,{}", it.path)).spawn();
+                            ui.close_menu();
+                        }
+                        if ui.button(tr!("menu.hide")).clicked() {
+                            *hide = Some(i);
+                            ui.close_menu();
+                        }
                     });
-                }
-            })
-            .body(|body| {
-                body.rows(22.0, info.len(), |mut row| {
-                    let i = row.index();
-                    let it = &info[i];
-                    row.col(|ui| {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(fmt_size(it.size)));
-                    });
-                    row.col(|ui| {
-                        ui.label(RichText::new(&it.category).color(BLUE));
-                    });
-                    row.col(|ui| {
-                        let r = ui.add(egui::Label::new(&it.path).truncate().sense(Sense::click())).on_hover_text(&it.path);
-                        r.context_menu(|ui| {
-                            if ui.button(tr!("menu.show")).clicked() {
-                                let _ = std::process::Command::new("explorer").arg(format!("/select,{}", it.path)).spawn();
-                                ui.close_menu();
-                            }
-                            if ui.button(tr!("menu.hide")).clicked() {
-                                hide = Some(i);
-                                ui.close_menu();
-                            }
+                };
+                ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {
+                    ui.horizontal_centered(|ui| {
+                        ui.add_space(22.0);
+                        ui.label(RichText::new(kind_icon(Kind::BigFile)).size(24.0).color(GREY));
+                        ui.add_space(4.0);
+                        ui.vertical(|ui| {
+                            ui.horizontal(|ui| {
+                                let name_w = (ui.available_width() - 200.0).max(80.0);
+                                let r = ui
+                                    .allocate_ui_with_layout(egui::vec2(name_w, 22.0), Layout::left_to_right(Align::Center), |ui| {
+                                        let t = RichText::new(format!("{leaf} · {}", it.category)).size(15.5).strong();
+                                        ui.add(egui::Label::new(t).truncate().selectable(false).sense(Sense::click()))
+                                    })
+                                    .inner;
+                                menu(r.on_hover_text(&hover), &mut hide);
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    ui.label(RichText::new(fmt_size(it.size)).size(15.5).strong());
+                                    badge(ui, &tr!("verdict.info"), GREY);
+                                });
+                            });
+                            let r = ui.add(egui::Label::new(card_line2(ui, &it.path, &it.note, None)).truncate().selectable(false).sense(Sense::click()));
+                            menu(r.on_hover_text(&hover), &mut hide);
                         });
                     });
-                    row.col(|ui| {
-                        ui.label(fmt_date(it.mtime));
-                    });
-                    row.col(|ui| {
-                        ui.add(egui::Label::new(&it.note).truncate()).on_hover_text(&it.note);
-                    });
                 });
-            });
+                menu(card, &mut hide);
+            }
+        });
         if let Some(i) = hide {
             let it = self.info.remove(i);
             self.excluded.add(&it.path, &it.category);
@@ -1522,12 +1691,17 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if !self.maximized {
+            self.maximized = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+        }
         self.poll();
         if self.rows_dirty {
             self.rows_dirty = false;
             self.rebuild_rows();
         }
         egui::TopBottomPanel::top("top").show(ctx, |ui| self.top_panel(ctx, ui));
+        egui::SidePanel::left("nav").resizable(false).exact_width(290.0).show(ctx, |ui| self.sidebar(ui));
         if matches!(self.tab, Tab::Stage(_) | Tab::Start) {
             egui::TopBottomPanel::bottom("bottom").show(ctx, |ui| self.bottom_bar(ui));
         }

@@ -128,6 +128,7 @@ mod tests {
         include_str!("main.rs"),
         include_str!("settings.rs"),
         include_str!("scan.rs"),
+        include_str!("cli.rs"),
     ];
 
     fn yml() -> BTreeMap<String, BTreeMap<String, String>> {

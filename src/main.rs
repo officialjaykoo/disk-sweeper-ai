@@ -12,6 +12,7 @@ macro_rules! tr {
 mod ai;
 mod app;
 mod bcu;
+mod cli;
 mod delete;
 mod env;
 mod instance;
@@ -34,6 +35,17 @@ fn main() {
         delete::set_dry_run();
     }
     let lang_arg = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1)).cloned();
+    // `scan` / `delete` / `exclude`: command line for scripts and AI agents (see CLAUDE.md).
+    if args.get(1).is_some_and(|c| cli::COMMANDS.contains(&c.as_str())) {
+        settings::apply_lang(lang_arg.as_deref().unwrap_or("en"));
+        unsafe {
+            windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS);
+        }
+        let code = cli::run(&args);
+        use std::io::Write;
+        let _ = std::io::stdout().flush();
+        std::process::exit(code);
+    }
     if args.iter().any(|a| a == "--smoke") {
         // Headless output defaults to English unless --lang is given.
         settings::apply_lang(lang_arg.as_deref().unwrap_or("en"));
@@ -49,7 +61,6 @@ fn main() {
     }
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1400.0, 820.0])
-        .with_maximized(true)
         .with_min_inner_size([900.0, 500.0])
         .with_title("disk-sweeper");
     if let Ok(icon) = eframe::icon_data::from_png_bytes(app::LOGO_PNG) {

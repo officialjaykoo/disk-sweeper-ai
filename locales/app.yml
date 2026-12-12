@@ -418,8 +418,8 @@ top.dry_run:
   en: "DRY RUN: nothing will be deleted"
   ko: "DRY RUN: 아무것도 삭제하지 않습니다"
 top.scan:
-  en: "⟳ Scan C:"
-  ko: "⟳ C: 스캔"
+  en: "Scan C:"
+  ko: "C: 스캔"
 top.force_walk:
   en: "force walk mode"
   ko: "walk 모드 강제"
@@ -457,12 +457,6 @@ top.listed:
 tab.start:
   en: "Start"
   ko: "시작"
-tab.stage:
-  en: "Stage %{n} (%{items} · %{size})"
-  ko: "Stage %{n} (%{items}개 · %{size})"
-tab.info:
-  en: "Info only (%{n})"
-  ko: "정보 전용 (%{n})"
 tab.tree:
   en: "Folder tree"
   ko: "폴더 트리"
@@ -664,36 +658,9 @@ src.unsure:
 col.size:
   en: "Size"
   ko: "크기"
-col.verdict:
-  en: "Verdict"
-  ko: "판정"
-col.category:
-  en: "Category"
-  ko: "분류"
-col.path:
-  en: "Path"
-  ko: "경로"
-col.owner:
-  en: "Owner"
-  ko: "소유"
-col.project:
-  en: "Project"
-  ko: "프로젝트"
 col.modified:
   en: "Modified"
   ko: "수정일"
-col.last_build:
-  en: "Last build"
-  ko: "마지막 빌드"
-col.reason:
-  en: "Reason"
-  ko: "이유"
-col.kind:
-  en: "Kind"
-  ko: "종류"
-col.note:
-  en: "Note"
-  ko: "참고"
 col.name:
   en: "Name"
   ko: "이름"
@@ -965,3 +932,36 @@ scan.mft_failed:
 admin.busy:
   en: "Wait until the AI check, the delete run or the Windows tool has finished."
   ko: "AI 확인, 삭제 작업 또는 Windows 도구가 끝난 뒤에 다시 시작할 수 있습니다."
+top.reclaimable:
+  en: "Reclaimable: %{size}"
+  ko: "확보 가능: %{size}"
+top.reclaimable_hover:
+  en: "Recommended items in stages 0–3 (final verdict: delete) that you can tick now."
+  ko: "0~3단계에서 지금 체크할 수 있는 권장 항목(최종 판정: 삭제)의 합계입니다."
+nav.stage_sub:
+  en: "%{size} recommended · %{n} items"
+  ko: "권장 %{size} · %{n}개"
+nav.info:
+  en: "Info only"
+  ko: "정보 전용"
+nav.info_sub:
+  en: "%{n} items · %{size} · view only"
+  ko: "%{n}개 · %{size} · 보기만"
+nav.tools:
+  en: "Tools"
+  ko: "도구"
+verdict.info:
+  en: "info"
+  ko: "정보"
+card.modified:
+  en: "modified"
+  ko: "수정"
+card.last_build:
+  en: "last build"
+  ko: "마지막 빌드"
+card.owner:
+  en: "Owner"
+  ko: "소유"
+card.project:
+  en: "Project"
+  ko: "프로젝트"

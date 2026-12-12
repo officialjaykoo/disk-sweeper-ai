@@ -46,6 +46,16 @@ cargo build --release
   - `--smoke [--walk] [--top N] [--ai N] [--lang ko|en]` : GUI 없이 스캔 → 단계별 회수 가능 용량/상위 항목 출력
     (삭제 없음, 기본 English)
 
+## 화면
+
+- **위쪽(항상 보임)**: 로고, 스캔 버튼, 관리자 상태, **C: 사용량 막대**(90% 이상 빨강, 80% 이상 노랑)와 **확보 가능 용량**.
+- **왼쪽 메뉴**: 시작 · Stage 0–3(단계별 권장 용량과 개수) · 정보 전용, 아래에 도구(폴더 트리, 환경, 설정, 로그).
+- **오른쪽 내용**: 항목은 카드 한 줄씩. 첫 줄은 이름과 크기(크게), 둘째 줄은 경로와 이유(작게).
+  종류 아이콘(캐시, 브라우저, 빌드 산출물, 앱 잔여물, 도구 체인, 임시 파일, 로그, 휴지통, Windows, 큰 파일 —
+  [Phosphor](https://phosphoricons.com) 아이콘, egui-phosphor 크레이트에 포함)과 판정 색:
+  **삭제 = 초록, 보류 = 노랑, 유지 = 파랑, 정보 = 회색**. 카드에 마우스를 올리면 대상 경로·파일 수·소유·규칙 판정이 보입니다.
+- 스크린샷: `C:\disk-sweeper\screenshots\`(검토용, git에는 넣지 않음).
+
 ## 탭
 
 - **Start**: 단계별 회수 가능 용량(권장 = 최종 판정이 delete인 항목 / 전체), Windows tier (b) 크기, 정보 전용 합계.
@@ -69,6 +79,21 @@ cargo build --release
 - **Info only** (체크 불가): WSL/Docker `.vhdx`, 모델 가중치(huggingface, torch, .ollama), Downloads의 오래된 설치 파일.
 - **Folder tree / Environment / Settings / Log**
   - Settings: 언어, 시작 시 관리자 질문, AI 모델, **"다시 보지 않기" 목록**(항목별 복원 버튼), 데이터 폴더 위치.
+
+## AI 에이전트용 명령줄 (자세한 내용: `CLAUDE.md`)
+
+GUI와 같은 엔진·같은 판정입니다. **영구 삭제는 GUI에서만** 가능하고, 명령줄은 휴지통으로만 옮깁니다.
+
+```
+disk-sweeper scan --json [--stage 0|1|2|3|info]     # 후보 목록(JSON, 경로별로 항상 같은 id)
+disk-sweeper delete --ids a,b,... [--dry-run]       # 고른 id만 휴지통으로
+disk-sweeper exclude --ids a,b | --list | --remove a,b   # 다시 보지 않기 목록
+```
+
+- 에이전트 규칙: 목록을 사용자에게 보여 주고, **사용자가 고른 id만** 삭제합니다(먼저 `--dry-run`).
+- 거부: Windows 폴더 항목, 휴지통 비우기, 정보 전용, 다시 보지 않기 항목, 관리자 필요 항목, 모르는 id.
+- 종료 코드: 0 완료, 1 사용법 오류(아무것도 안 함), 2 일부 id 거부, 3 일부 실패/부분 완료(잠긴 파일 등).
+- GUI 프로그램이라 출력을 받아야 셸이 기다립니다: Git Bash는 그대로, PowerShell은 `| Out-String`.
 
 ## 삭제 흐름
 
