@@ -1,6 +1,8 @@
 //! Deletion of user-confirmed items only. Never follows links; skips locked files.
 use crate::safety::safety;
+use crate::stages::{Mode, Target};
 use crate::util::{fmt_size, verbatim};
+use crate::winclean::{self, Filter};
 use std::fs;
 use std::io::Write;
 use std::os::windows::fs::MetadataExt;
@@ -10,14 +12,18 @@ use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATT
 #[derive(Clone)]
 pub struct DelItem {
     pub cand: usize,
-    pub path: String,
+    pub stage: u8,
+    pub title: String,
+    pub targets: Vec<Target>,
+    pub mode: Mode,
+    pub stop_service: Option<&'static str>,
     pub size: u64,
     pub verdict: String,
-    pub keep_root: bool,
 }
 
 #[derive(Default, Clone)]
 pub struct Stats {
+    /// Bytes removed (permanent) or moved to the Recycle Bin (recycle mode).
     pub freed: u64,
     pub files: u64,
     pub failures: Vec<(String, String)>,
@@ -27,6 +33,7 @@ pub struct Stats {
 pub struct DelOutcome {
     pub cand: usize,
     pub path: String,
+    pub mode: Mode,
     pub stats: Stats,
     pub complete: bool,
     pub refused: Option<String>,
@@ -126,6 +133,98 @@ pub fn remove_tree(p: &Path, keep_root: bool, st: &mut Stats) -> bool {
     remove_one(st, true)
 }
 
+/// Delete only the files under `root` that `filter` accepts (any depth, never following links).
+fn remove_filtered(root: &Path, filter: &Filter, now: u32, mode: Mode, st: &mut Stats) -> bool {
+    let rd = match fs::read_dir(root) {
+        Ok(r) => r,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
+        Err(e) => {
+            st.failures.push((display(root), describe(&e)));
+            return false;
+        }
+    };
+    let mut all = true;
+    for e in rd.flatten() {
+        let p = e.path();
+        let Ok(md) = fs::symlink_metadata(&p) else { continue };
+        let attrs = md.file_attributes();
+        if attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            continue;
+        }
+        if attrs & FILE_ATTRIBUTE_DIRECTORY != 0 {
+            all &= remove_filtered(&p, filter, now, mode, st);
+            continue;
+        }
+        let mt = crate::util::filetime_to_unix(md.last_write_time());
+        if !filter.accepts(&e.file_name().to_string_lossy(), mt, now) {
+            continue;
+        }
+        if mode == Mode::Recycle {
+            match winclean::recycle(&display(&p)) {
+                Ok(()) => {
+                    st.freed += md.len();
+                    st.files += 1;
+                }
+                Err(err) => {
+                    st.failures.push((display(&p), err));
+                    all = false;
+                }
+            }
+        } else {
+            all &= remove_tree(&p, false, st);
+        }
+    }
+    all
+}
+
+/// Move a target to the Recycle Bin (the whole folder, or each child when keep_root).
+fn recycle_target(t: &Target, st: &mut Stats) -> bool {
+    let vp = verbatim(&t.path);
+    let paths: Vec<PathBuf> = if t.keep_root {
+        match fs::read_dir(&vp) {
+            Ok(rd) => rd.flatten().map(|e| e.path()).collect(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(e) => {
+                st.failures.push((t.path.clone(), describe(&e)));
+                return false;
+            }
+        }
+    } else {
+        vec![vp]
+    };
+    let mut all = true;
+    for p in paths {
+        let d = display(&p);
+        let before = winclean::measure(&d, &Filter::All);
+        if !before.exists {
+            continue;
+        }
+        match winclean::recycle(&d) {
+            Ok(()) => {
+                st.freed += before.size;
+                st.files += before.files as u64;
+            }
+            Err(e) => {
+                // Partial moves happen when some files are locked: count what actually left.
+                let after = winclean::measure(&d, &Filter::All);
+                st.freed += before.size.saturating_sub(after.size);
+                st.files += before.files.saturating_sub(after.files) as u64;
+                st.failures.push((d, e));
+                all = false;
+            }
+        }
+    }
+    all
+}
+
+fn delete_target(t: &Target, mode: Mode, st: &mut Stats) -> bool {
+    match (&t.filter, mode) {
+        (Filter::All, Mode::Recycle) => recycle_target(t, st),
+        (Filter::All, _) => remove_tree(&verbatim(&t.path), t.keep_root, st),
+        (f, m) => remove_filtered(&verbatim(&t.path), f, crate::util::now_unix(), m, st),
+    }
+}
+
 static DRY_RUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// `--dry-run`: go through the whole flow and log, but remove nothing.
@@ -144,6 +243,8 @@ pub fn log_dir() -> PathBuf {
 }
 
 /// Delete confirmed items one by one, writing a log. `progress(i, outcome)` after each item.
+/// Order: empty the Recycle Bin first (so recycled items of this run are not purged with it),
+/// then each item; a service named by an item is stopped before and restarted after it.
 pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (Vec<DelOutcome>, PathBuf) {
     let dir = log_dir();
     let _ = fs::create_dir_all(&dir);
@@ -154,42 +255,92 @@ pub fn run(items: &[DelItem], mut progress: impl FnMut(usize, &DelOutcome)) -> (
             let _ = writeln!(f, "{s}");
         }
     };
-    w("time\tresult\tverdict\tsize\tfreed\tpath".into());
+    w("time\tresult\tstage\tmode\tverdict\tsize\tfreed\tpath".into());
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    order.sort_by_key(|&i| if items[i].mode == Mode::EmptyRecycleBin { 0 } else { 1 });
     let mut outcomes = Vec::new();
-    for (i, it) in items.iter().enumerate() {
+    for (n, &i) in order.iter().enumerate() {
+        let it = &items[i];
         let time = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
         let mut st = Stats::default();
-        let (complete, refused) = match safety().can_delete(&it.path) {
-            Err(why) => (false, Some(why)),
-            Ok(()) if dry_run() => (false, Some("dry run: nothing deleted".to_string())),
-            Ok(()) => (remove_tree(&verbatim(&it.path), it.keep_root, &mut st), None),
-        };
+        let mut refused = None;
+        let mut complete = true;
+        let mut notes = Vec::new();
+        if it.mode == Mode::EmptyRecycleBin {
+            if dry_run() {
+                refused = Some("dry run: nothing deleted".to_string());
+                complete = false;
+            } else {
+                match winclean::empty_recycle_bin() {
+                    Ok(()) => st.freed = it.size,
+                    Err(e) => {
+                        st.failures.push(("Recycle Bin".into(), e));
+                        complete = false;
+                    }
+                }
+            }
+        } else {
+            // Every target must pass the safety gate, or the whole item is refused.
+            for t in &it.targets {
+                if let Err(why) = safety().can_delete(&t.path, t.keep_root) {
+                    refused = Some(format!("{}: {why}", t.path));
+                    break;
+                }
+            }
+            if refused.is_none() && dry_run() {
+                refused = Some("dry run: nothing deleted".to_string());
+            }
+            if refused.is_some() {
+                complete = false;
+            } else {
+                let mut stopped = false;
+                if let Some(svc) = it.stop_service {
+                    let (ok, out) = winclean::stop_service(svc);
+                    // "not started" is fine too
+                    stopped = ok;
+                    notes.push(format!("net stop {svc}: {}", if ok { "ok".into() } else { out.lines().next().unwrap_or("").to_string() }));
+                }
+                for t in &it.targets {
+                    complete &= delete_target(t, it.mode, &mut st);
+                }
+                if let (Some(svc), true) = (it.stop_service, stopped) {
+                    let (ok, out) = winclean::start_service(svc);
+                    notes.push(format!("net start {svc}: {}", if ok { "ok".into() } else { out.lines().next().unwrap_or("").to_string() }));
+                }
+            }
+        }
         let result = match (&refused, complete) {
             (Some(_), _) => "REFUSED",
+            (None, true) if it.mode == Mode::Recycle => "recycled",
             (None, true) => "deleted",
             (None, false) if st.files > 0 => "partial",
             _ => "failed",
         };
-        w(format!(
-            "{time}\t{result}\t{}\t{}\t{}\t{}{}",
-            it.verdict,
-            it.size,
-            st.freed,
-            it.path,
-            if it.keep_root { " (contents only)" } else { "" }
-        ));
+        w(format!("{time}\t{result}\t{}\t{}\t{}\t{}\t{}\t{}", it.stage, it.mode.label(), it.verdict, it.size, st.freed, it.title));
+        for t in &it.targets {
+            w(format!(
+                "\t\ttarget: {}{}{}",
+                t.path,
+                if t.keep_root { " (contents only)" } else { "" },
+                t.filter.describe()
+            ));
+        }
+        for note in notes {
+            w(format!("\t\t{note}"));
+        }
         if let Some(r) = &refused {
             w(format!("\t\trefused: {r}"));
         }
         for (p, e) in &st.failures {
             w(format!("\t\tskipped: {p}\t{e}"));
         }
-        let o = DelOutcome { cand: it.cand, path: it.path.clone(), stats: st, complete, refused };
-        progress(i, &o);
+        let o = DelOutcome { cand: it.cand, path: it.title.clone(), mode: it.mode, stats: st, complete, refused };
+        progress(n, &o);
         outcomes.push(o);
     }
-    let freed: u64 = outcomes.iter().map(|o| o.stats.freed).sum();
-    w(format!("# total freed: {} ({freed} bytes)", fmt_size(freed)));
+    let freed: u64 = outcomes.iter().filter(|o| o.mode != Mode::Recycle).map(|o| o.stats.freed).sum();
+    let recycled: u64 = outcomes.iter().filter(|o| o.mode == Mode::Recycle).map(|o| o.stats.freed).sum();
+    w(format!("# total freed: {} ({freed} bytes); moved to Recycle Bin: {} ({recycled} bytes)", fmt_size(freed), fmt_size(recycled)));
     (outcomes, log_path)
 }
 
@@ -233,7 +384,7 @@ mod tests {
         let guard = fs::OpenOptions::new().read(true).share_mode(0).open(&locked).unwrap();
 
         let path = victim.to_string_lossy().to_string();
-        let item = DelItem { cand: 0, path: path.clone(), size: 0, verdict: "test".into(), keep_root: false };
+        let item = item(vec![Target { path: path.clone(), keep_root: false, filter: Filter::All }], Mode::Permanent);
         let (out, log) = run(std::slice::from_ref(&item), |_, _| {});
         let o = &out[0];
         assert!(o.refused.is_none(), "refused: {:?}", o.refused);
@@ -255,11 +406,68 @@ mod tests {
         fs::remove_dir_all(&base).unwrap();
     }
 
+    fn item(targets: Vec<Target>, mode: Mode) -> DelItem {
+        DelItem { cand: 0, stage: 9, title: "test".into(), targets, mode, stop_service: None, size: 0, verdict: "test".into() }
+    }
+
     #[test]
     fn refuses_protected() {
         std::env::set_var("DISK_SWEEPER_LOG_DIR", std::env::temp_dir().join("disk-sweeper-test-logs"));
-        let item = DelItem { cand: 0, path: r"C:\Windows\Temp".into(), size: 0, verdict: "x".into(), keep_root: true };
-        let (out, _) = run(&[item], |_, _| {});
+        // Only paths the safety gate refuses (never a deletable real folder).
+        for (p, keep) in [(r"C:\Windows\System32", true), (r"C:\Windows\Installer", true), (r"C:\Windows\Temp", false), (r"C:\marmot", false)] {
+            let it = item(vec![Target { path: p.into(), keep_root: keep, filter: Filter::All }], Mode::Permanent);
+            let (out, _) = run(&[it], |_, _| {});
+            assert!(out[0].refused.is_some(), "{p} was not refused");
+        }
+        // One bad target refuses the whole item.
+        let it = item(
+            vec![
+                Target { path: std::env::temp_dir().join("disk-sweeper-nonexistent-x").to_string_lossy().into(), keep_root: false, filter: Filter::All },
+                Target { path: r"C:\Windows\System32\drivers".into(), keep_root: true, filter: Filter::All },
+            ],
+            Mode::Permanent,
+        );
+        let (out, _) = run(&[it], |_, _| {});
         assert!(out[0].refused.is_some());
+    }
+
+    #[test]
+    fn filtered_and_recycle_on_throwaway_folder() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-f-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        std::env::set_var("DISK_SWEEPER_LOG_DIR", base.join("logs"));
+        let logs = base.join("app").join("logs");
+        fs::create_dir_all(logs.join("sub")).unwrap();
+        let old = logs.join("old.log");
+        let new = logs.join("new.log");
+        let other = logs.join("sub").join("old.txt");
+        let nested_old = logs.join("sub").join("deep.log");
+        for f in [&old, &new, &other, &nested_old] {
+            fs::write(f, b"log line").unwrap();
+        }
+        // Age two of them by 60 days.
+        let past = std::time::SystemTime::now() - std::time::Duration::from_secs(60 * 86400);
+        for f in [&old, &other, &nested_old] {
+            fs::File::options().write(true).open(f).unwrap().set_modified(past).unwrap();
+        }
+        let filter = Filter::OlderThan { days: 30, exts: vec![".log".into()] };
+        let it = item(vec![Target { path: logs.to_string_lossy().into(), keep_root: true, filter }], Mode::Permanent);
+        let (out, _) = run(&[it], |_, _| {});
+        assert!(out[0].complete && out[0].refused.is_none(), "{:?} {:?}", out[0].refused, out[0].stats.failures);
+        assert!(!old.exists() && !nested_old.exists());
+        assert!(new.exists() && other.exists(), "filter deleted too much");
+        assert!(logs.exists());
+
+        // Recycle mode, contents only: lands in the real Recycle Bin (throwaway test data only).
+        let rb = base.join("recycle-me");
+        fs::create_dir_all(rb.join("inner")).unwrap();
+        fs::write(rb.join("inner").join("x.bin"), vec![1u8; 1000]).unwrap();
+        fs::write(rb.join("y.txt"), b"y").unwrap();
+        let it = item(vec![Target { path: rb.to_string_lossy().into(), keep_root: true, filter: Filter::All }], Mode::Recycle);
+        let (out, _) = run(&[it], |_, _| {});
+        assert!(out[0].complete, "{:?}", out[0].stats.failures);
+        assert_eq!(out[0].stats.freed, 1001);
+        assert!(rb.exists() && fs::read_dir(&rb).unwrap().next().is_none());
+        fs::remove_dir_all(&base).unwrap();
     }
 }

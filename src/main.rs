@@ -2,15 +2,18 @@
 
 mod ai;
 mod app;
-mod candidates;
+mod bcu;
 mod delete;
 mod env;
 mod mft;
+mod reference;
 mod safety;
 mod scan;
+mod stages;
 mod tree;
 mod util;
 mod walk;
+mod winclean;
 
 use util::{fmt_count, fmt_date, fmt_size};
 
@@ -37,14 +40,15 @@ fn main() {
     let _ = eframe::run_native("disk-sweeper", options, Box::new(|cc| Ok(Box::new(app::App::new(cc)))));
 }
 
-/// Headless check: scan, detect environment, list candidates (no deletion ever).
-/// `--smoke [--walk] [--ai N] [--top N]`
+/// Headless check: scan, detect environment, build the stage plan (no deletion ever).
+/// `--smoke [--walk] [--top N] [--ai N]`
 fn smoke(args: &[String]) {
     let num = |flag: &str| -> Option<usize> {
         args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok())
     };
     let force_walk = args.iter().any(|a| a == "--walk");
-    let top = num("--top").unwrap_or(15);
+    let top = num("--top").unwrap_or(5);
+    let gb = |b: u64| format!("{:.2} GB", b as f64 / 1024f64.powi(3));
 
     let env_thread = std::thread::spawn(env::detect);
     let r = scan::scan(force_walk);
@@ -60,50 +64,82 @@ fn smoke(args: &[String]) {
         r.errors,
         fmt_size(r.recycle)
     );
-    println!("\ntop folders:");
-    for &c in r.tree.children(tree::ROOT).iter().take(10) {
-        println!("  {:>10}  {}", fmt_size(r.tree.node(c).size), r.tree.path(c));
-    }
-
-    let t = std::time::Instant::now();
     let env = env_thread.join().unwrap();
     println!(
-        "\nenvironment: {} programs, {} appx, dev tools: {}",
+        "environment: {} programs, {} appx, dev tools: {}",
         env.programs.len(),
         env.appx.len(),
         env.devtools.iter().map(|t| t.name).collect::<Vec<_>>().join(", ")
     );
-    let cands = candidates::find(&r.tree, &env);
-    let total: u64 = cands.iter().map(|c| c.size).sum();
-    println!(
-        "candidates: {} totalling {} (computed in {} ms)\n",
-        cands.len(),
-        fmt_size(total),
-        t.elapsed().as_millis()
-    );
-    for c in cands.iter().take(top) {
-        println!(
-            "  {:>10}  {:<28} {}  [{}] {}",
-            fmt_size(c.size),
-            c.category,
-            c.path,
-            fmt_date(c.mtime),
-            c.match_info
-        );
-    }
+    let reference = reference::Reference::load();
+    println!("reference list: {} entries ({})", reference.doc.entries.len(), reference.file_path().display());
+    let mut plan = stages::build(&r.tree, &env, &reference, r.recycle, util::is_admin());
+    println!("plan built in {} ms", plan.build_ms);
 
     if let Some(n) = num("--ai") {
-        let jobs: Vec<ai::Job> = cands
+        let jobs: Vec<ai::Job> = plan
+            .cands
             .iter()
             .enumerate()
+            .filter(|(_, c)| c.needs_ai() && !matches!(c.ai, ai::AiState::Done { .. }))
             .take(n)
             .map(|(i, c)| ai::Job::from_candidate(i, c))
             .collect();
+        println!("asking AI about {} unclear items…", jobs.len());
         let t = std::time::Instant::now();
-        let res = ai::judge_batch(&jobs, "haiku");
-        println!("\nAI ({} items, {:.1} s):", jobs.len(), t.elapsed().as_secs_f64());
-        for (id, st) in res {
-            println!("  {}  {:?}", cands[id].path, st);
+        let (tx, rx) = std::sync::mpsc::channel();
+        ai::spawn(jobs, "haiku".into(), tx, || {});
+        for m in rx {
+            match m {
+                ai::AiMsg::Result { id, state } => plan.cands[id].ai = state,
+                ai::AiMsg::Finished => break,
+            }
         }
+        println!("AI done in {:.1} s", t.elapsed().as_secs_f64());
+    }
+
+    let mut total_rec = 0;
+    for s in 0..4u8 {
+        let v: Vec<&stages::Candidate> = plan.cands.iter().filter(|c| c.stage == s).collect();
+        let rec: u64 = v.iter().filter(|c| c.recommended() && c.tickable).map(|c| c.size).sum();
+        let all: u64 = v.iter().map(|c| c.size).sum();
+        let admin: u64 = v.iter().filter(|c| c.needs_admin && !c.tickable).map(|c| c.size).sum();
+        let unclear = v.iter().filter(|c| c.needs_ai()).count();
+        total_rec += rec;
+        println!(
+            "\n== {} — recommended {}, listed {} in {} items{}{}",
+            stages::STAGES[s as usize].0,
+            gb(rec),
+            gb(all),
+            v.len(),
+            if admin > 0 { format!(", {} needs admin", gb(admin)) } else { String::new() },
+            if unclear > 0 { format!(", {unclear} unclear (AI)") } else { String::new() }
+        );
+        for c in v.iter().take(top) {
+            let (verdict, reason) = c.verdict();
+            println!(
+                "  {:>9}  {:<6} {:<28} {}\n             owner: {} | {} | {}",
+                fmt_size(c.size),
+                verdict.as_str(),
+                c.category,
+                c.title,
+                c.owner,
+                fmt_date(c.mtime),
+                reason
+            );
+        }
+    }
+    println!("\nTOTAL recommended: {}", gb(total_rec));
+    let tb = &plan.tier_b;
+    println!(
+        "\ntier (b), official tools only: Windows.old {}, $WINDOWS.~BT {}, hiberfil.sys {}",
+        fmt_size(tb.windows_old),
+        fmt_size(tb.windows_bt),
+        tb.hiberfil.map(fmt_size).unwrap_or_else(|| "none".into())
+    );
+    let it: u64 = plan.info.iter().map(|i| i.size).sum();
+    println!("\ninfo only ({} items, {}):", plan.info.len(), gb(it));
+    for i in plan.info.iter().take(top.max(5)) {
+        println!("  {:>9}  {:<28} {}", fmt_size(i.size), i.category, i.path);
     }
 }

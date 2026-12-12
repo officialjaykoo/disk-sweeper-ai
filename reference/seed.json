@@ -1,0 +1,3277 @@
+{
+ "about": "Known locations: a hint, not truth. Edit freely; entries with source 'user' are your own decisions and win over everything else. kind: cache|temp|logs|crash (deletable), tool|data|settings|cache-root (only parts are offered), model (info only), secrets (never).",
+ "temp_extensions": [
+  "#",
+  "thumbs.db",
+  ".bak",
+  "~",
+  ".tmp",
+  ".temp",
+  ".ds_store",
+  ".crdownload",
+  ".part",
+  ".cache",
+  ".dmp",
+  ".download",
+  ".partial"
+ ],
+ "excluded_globs": [
+  "*\\.git\\*",
+  "*:\\$SysReset\\*",
+  "*:\\OneDriveTemp\\*"
+ ],
+ "entries": [
+  {
+   "pattern": "%USERPROFILE%\\.cargo",
+   "owner": "Rust (cargo)",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "cargo",
+    "rustup"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.rustup",
+   "owner": "Rust (rustup)",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "rustup",
+    "cargo"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.npm",
+   "owner": "npm",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "npm",
+    "node"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.bun",
+   "owner": "bun",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "bun"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.deno",
+   "owner": "Deno",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "deno"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gradle",
+   "owner": "Gradle",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "gradle",
+    "android studio",
+    "intellij",
+    "jetbrains"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.m2",
+   "owner": "Maven",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "mvn",
+    "maven",
+    "intellij",
+    "jetbrains"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.nuget",
+   "owner": ".NET / NuGet",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "dotnet",
+    "visual studio",
+    "rider"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.dotnet",
+   "owner": ".NET SDK",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "dotnet"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.vscode",
+   "owner": "Visual Studio Code",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "code",
+    "visual studio code"
+   ],
+   "note": "VS Code extensions; reinstallable but holds your extension set"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.android",
+   "owner": "Android SDK / Studio",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "android studio",
+    "adb"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.conda",
+   "owner": "conda",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "conda",
+    "anaconda",
+    "miniconda"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\anaconda3",
+   "owner": "Anaconda",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "conda",
+    "anaconda"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\miniconda3",
+   "owner": "Miniconda",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "conda",
+    "miniconda"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.pyenv",
+   "owner": "pyenv-win",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "pyenv"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\go",
+   "owner": "Go (GOPATH)",
+   "kind": "tool",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "go"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.claude",
+   "owner": "Claude Code",
+   "kind": "data",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "claude"
+   ],
+   "note": "settings, sessions and memory"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.codex",
+   "owner": "Codex CLI",
+   "kind": "data",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "codex"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gemini",
+   "owner": "Gemini CLI",
+   "kind": "data",
+   "safe": false,
+   "source": "disk-sweeper",
+   "detect": [
+    "gemini"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.config",
+   "owner": "various tools",
+   "kind": "settings",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache",
+   "owner": "various tools (XDG cache)",
+   "kind": "cache-root",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cargo\\registry\\cache",
+   "owner": "Rust (cargo)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "cargo"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cargo\\registry\\src",
+   "owner": "Rust (cargo)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "cargo"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cargo\\registry\\index",
+   "owner": "Rust (cargo)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "cargo"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cargo\\git\\checkouts",
+   "owner": "Rust (cargo)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "cargo"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cargo\\git\\db",
+   "owner": "Rust (cargo)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "cargo"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.rustup\\downloads",
+   "owner": "Rust (rustup)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "rustup"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.rustup\\tmp",
+   "owner": "Rust (rustup)",
+   "kind": "temp",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "rustup"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.npm\\_cacache",
+   "owner": "npm",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "npm"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.npm\\_npx",
+   "owner": "npm",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "npm"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.npm\\_logs",
+   "owner": "npm",
+   "kind": "logs",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "npm"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.bun\\install\\cache",
+   "owner": "bun",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "bun"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gradle\\caches",
+   "owner": "Gradle",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "gradle"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gradle\\daemon",
+   "owner": "Gradle",
+   "kind": "logs",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "gradle"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gradle\\wrapper\\dists",
+   "owner": "Gradle",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "gradle"
+   ],
+   "note": "re-downloaded per project"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.m2\\repository",
+   "owner": "Maven",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "mvn"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.nuget\\packages",
+   "owner": ".NET / NuGet",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "dotnet"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.android\\cache",
+   "owner": "Android SDK / Studio",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.conda\\pkgs",
+   "owner": "conda",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "conda"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\anaconda3\\pkgs",
+   "owner": "Anaconda",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "conda"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\miniconda3\\pkgs",
+   "owner": "Miniconda",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "conda"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.pyenv\\pyenv-win\\install_cache",
+   "owner": "pyenv-win",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\go\\pkg\\mod\\cache",
+   "owner": "Go",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "go"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\pip",
+   "owner": "pip",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "pip",
+    "python"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\uv",
+   "owner": "uv",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "uv"
+   ]
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\pre-commit",
+   "owner": "pre-commit",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\yarn",
+   "owner": "yarn",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\selenium",
+   "owner": "Selenium",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\puppeteer",
+   "owner": "Puppeteer",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\ms-playwright",
+   "owner": "Playwright",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\huggingface",
+   "owner": "Hugging Face",
+   "kind": "model",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.cache\\torch",
+   "owner": "PyTorch",
+   "kind": "model",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.ollama",
+   "owner": "Ollama",
+   "kind": "model",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.lmstudio",
+   "owner": "LM Studio",
+   "kind": "model",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.ssh",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gnupg",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.aws",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.azure",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.kube",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.docker",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.password-store",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.git-credentials",
+   "owner": "credentials",
+   "kind": "secrets",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\npm-cache",
+   "owner": "npm",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "npm"
+   ]
+  },
+  {
+   "pattern": "%APPDATA%\\npm-cache",
+   "owner": "npm",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "detect": [
+    "npm"
+   ]
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Yarn\\Cache",
+   "owner": "yarn",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\pnpm-cache",
+   "owner": "pnpm",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\pnpm\\store",
+   "owner": "pnpm",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\pip\\cache",
+   "owner": "pip",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\uv\\cache",
+   "owner": "uv",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\pypoetry\\Cache",
+   "owner": "Poetry",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\NuGet\\v3-cache",
+   "owner": ".NET / NuGet",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\NuGet\\plugins-cache",
+   "owner": ".NET / NuGet",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\go-build",
+   "owner": "Go",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\ms-playwright",
+   "owner": "Playwright",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper",
+   "note": "browser binaries, re-downloaded on demand"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Pub\\Cache",
+   "owner": "Dart / Flutter",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\D3DSCache",
+   "owner": "DirectX",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Unity\\cache",
+   "owner": "Unity",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\JetBrains\\*\\caches",
+   "owner": "JetBrains IDEs",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\JetBrains\\*\\log",
+   "owner": "JetBrains IDEs",
+   "kind": "logs",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\electron\\Cache",
+   "owner": "Electron",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\SquirrelTemp",
+   "owner": "Squirrel installers",
+   "kind": "temp",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Windows\\INetCache",
+   "owner": "Windows (WinINet)",
+   "kind": "cache",
+   "safe": true,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\User",
+   "owner": "Visual Studio Code",
+   "kind": "settings",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\User\\workspaceStorage",
+   "owner": "Visual Studio Code",
+   "kind": "data",
+   "safe": false,
+   "source": "disk-sweeper"
+  },
+  {
+   "pattern": "%APPDATA%\\aMule\\Temp",
+   "owner": "aMule",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:amule.xml"
+  },
+  {
+   "pattern": "%UserProfile%\\.android\\build-cache",
+   "owner": "Android Studio",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:android_studio.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\AndroidStudio*\\caches",
+   "owner": "Android Studio",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:android_studio.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\component_crx_cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\extensions_crx_cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\GPUPersistentCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\GraphiteDawnCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\GrShaderCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\ShaderCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Code Cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\Code Cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\DawnGraphiteCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\DawnGraphiteCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\DawnWebGPUCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\DawnWebGPUCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\GPUCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\GPUCache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Pepper Data\\Shockwave Flash\\CacheWritableAdobeRoot",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\Pepper Data\\Shockwave Flash\\CacheWritableAdobeRoot",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\Cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Media Cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Profile *\\Media Cache",
+   "owner": "Brave",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Crash Reports",
+   "owner": "Brave",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Crashpad",
+   "owner": "Brave",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:brave.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\component_crx_cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\extensions_crx_cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\GPUPersistentCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\GraphiteDawnCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\GrShaderCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\ShaderCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\Code Cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\Code Cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\DawnCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\DawnCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\DawnGraphiteCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\DawnGraphiteCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\DawnWebGPUCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\DawnWebGPUCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\GPUCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\GPUCache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\Cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\Cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Default\\Media Cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Profile *\\Media Cache",
+   "owner": "Chromium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Crash Reports",
+   "owner": "Chromium",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Chromium\\User Data\\Crashpad",
+   "owner": "Chromium",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:chromium.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discord\\Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discordptb\\Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discordcanary\\Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discorddevelopment\\Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discord\\Code Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discordptb\\Code Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discordcanary\\Code Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discorddevelopment\\Code Cache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discord\\GPUCache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discordptb\\GPUCache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discordcanary\\GPUCache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\discorddevelopment\\GPUCache",
+   "owner": "Discord",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:discord.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Docker Desktop\\Cache",
+   "owner": "Docker Desktop",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:docker.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Docker Desktop\\Code Cache",
+   "owner": "Docker Desktop",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:docker.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Docker Desktop\\DawnGraphiteCache",
+   "owner": "Docker Desktop",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:docker.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Docker Desktop\\DawnWebGPUCache",
+   "owner": "Docker Desktop",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:docker.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Docker Desktop\\GPUCache",
+   "owner": "Docker Desktop",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:docker.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Docker\\log",
+   "owner": "Docker Desktop",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:docker.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2",
+   "owner": "Firefox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:firefox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2.*.purge.bg_rm",
+   "owner": "Firefox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:firefox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\jumpListCache",
+   "owner": "Firefox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:firefox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\OfflineCache",
+   "owner": "Firefox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:firefox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\startupCache",
+   "owner": "Firefox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:firefox.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Mozilla\\Firefox\\Crash Reports",
+   "owner": "Firefox",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:firefox.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Adobe\\Flash Player\\AssetCache",
+   "owner": "Flash Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:flash.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Adobe\\Flash Player\\APSPrivateData2",
+   "owner": "Flash Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:flash.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Adobe\\Flash Player\\NativeCache",
+   "owner": "Flash Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:flash.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Adobe\\Flash Player\\AFCache",
+   "owner": "Flash Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:flash.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Adobe\\Flash Player\\Icon Cache",
+   "owner": "Flash Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:flash.xml"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gimp-2.4\\tmp",
+   "owner": "GIMP",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:gimp.xml"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gimp-2.6\\tmp",
+   "owner": "GIMP",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:gimp.xml"
+  },
+  {
+   "pattern": "%USERPROFILE%\\.gimp-2.8\\tmp",
+   "owner": "GIMP",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:gimp.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\GIMP\\2.10\\tmp",
+   "owner": "GIMP",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:gimp.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\component_crx_cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\extensions_crx_cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\GPUPersistentCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\GraphiteDawnCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\GrShaderCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\ShaderCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\DawnGraphiteCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\DawnGraphiteCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\DawnWebGPUCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\DawnWebGPUCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\GPUCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\GPUCache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Pepper Data\\Shockwave Flash\\CacheWritableAdobeRoot",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\Pepper Data\\Shockwave Flash\\CacheWritableAdobeRoot",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\Cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Code Cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\Code Cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Media Cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Profile *\\Media Cache",
+   "owner": "Google Chrome",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Crash Reports",
+   "owner": "Google Chrome",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\Crashpad",
+   "owner": "Google Chrome",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:google_chrome.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\component_crx_cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\extensions_crx_cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\GPUPersistentCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\GraphiteDawnCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\GrShaderCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\ShaderCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\Code Cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\Code Cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\DawnCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\DawnCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\DawnGraphiteCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\DawnGraphiteCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\DawnWebGPUCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\DawnWebGPUCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\GPUCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\GPUCache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\Cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\Cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Default\\Media Cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Profile *\\Media Cache",
+   "owner": "Helium",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Crash Reports",
+   "owner": "Helium",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\imput\\Helium\\User Data\\Crashpad",
+   "owner": "Helium",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:helium.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Microsoft\\Internet Explorer\\UserData",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Microsoft\\Windows\\IETldCache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Microsoft\\Windows\\IECompatCache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Microsoft\\Windows\\IECompatUACache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Microsoft\\Windows\\IECompat*Cache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%USERPROFILE%\\AppData\\LocalLow\\Microsoft\\Internet Explorer\\iconcache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Windows\\AppCache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\AC\\AppCache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\AC\\IECompat*Cache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\AC\\INet*",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\AC\\Microsoft\\Internet Explorer\\Emie*List",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\AC\\PRICache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\AC\\Temp",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\LocalState\\Cache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Packages\\windows_ie_ac_*\\TempState",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Feeds Cache",
+   "owner": "Internet Explorer",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:internet_explorer.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\librewolf\\Profiles\\*\\cache2",
+   "owner": "LibreWolf",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:librewolf.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\librewolf\\Profiles\\*\\cache2.*.purge.bg_rm",
+   "owner": "LibreWolf",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:librewolf.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\librewolf\\Profiles\\*\\jumpListCache",
+   "owner": "LibreWolf",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:librewolf.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\librewolf\\Profiles\\*\\OfflineCache",
+   "owner": "LibreWolf",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:librewolf.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\librewolf\\Profiles\\*\\startupCache",
+   "owner": "LibreWolf",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:librewolf.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\librewolf\\Crash Reports",
+   "owner": "LibreWolf",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:librewolf.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\component_crx_cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\extensions_crx_cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\GPUPersistentCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\GraphiteDawnCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\ShaderCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\GrShaderCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\DawnGraphiteCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile *\\DawnGraphiteCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\DawnWebGPUCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile *\\DawnWebGPUCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\GPUCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile *\\GPUCache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile *\\Cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Code Cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile *\\Code Cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Media Cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Profile *\\Media Cache",
+   "owner": "Microsoft Edge",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Crash Reports",
+   "owner": "Microsoft Edge",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Crashpad",
+   "owner": "Microsoft Edge",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:microsoft_edge.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Office\\OffDiag",
+   "owner": "Microsoft Office",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:microsoft_office.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\component_crx_cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\extensions_crx_cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\GPUPersistentCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\GraphiteDawnCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\GrShaderCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\ShaderCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Code Cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Default\\Code Cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\DawnGraphiteCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Default\\DawnGraphiteCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\DawnWebGPUCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Default\\DawnWebGPUCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\GPUCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Default\\GPUCache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera Software\\Opera*\\Cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera Software\\Opera*\\Media Cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera\\Opera*\\cache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera\\Opera*\\opcache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera\\Opera*\\thumbnails",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera\\Opera*\\profile\\cache4",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Opera\\Opera*\\profile\\opcache",
+   "owner": "Opera",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Crash Reports",
+   "owner": "Opera",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Opera Software\\Opera*\\Crashpad",
+   "owner": "Opera",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:opera.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\moonchild productions\\pale moon\\Profiles\\*\\cache2",
+   "owner": "Pale Moon",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:palemoon.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\moonchild productions\\pale moon\\Profiles\\*\\jumpListCache",
+   "owner": "Pale Moon",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:palemoon.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\moonchild productions\\pale moon\\Profiles\\*\\OfflineCache",
+   "owner": "Pale Moon",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:palemoon.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\moonchild productions\\pale moon\\Crash Reports",
+   "owner": "Pale Moon",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:palemoon.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Slack\\Cache",
+   "owner": "Slack",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:slack.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Slack\\Code Cache",
+   "owner": "Slack",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:slack.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Slack\\GPUCache",
+   "owner": "Slack",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:slack.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Thunderbird\\Profiles\\*\\Cache",
+   "owner": "Thunderbird",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:thunderbird.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Thunderbird\\Profiles\\*\\cache2",
+   "owner": "Thunderbird",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:thunderbird.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Thunderbird\\Profiles\\*\\startupCache",
+   "owner": "Thunderbird",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:thunderbird.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Thunderbird\\Crash Reports",
+   "owner": "Thunderbird",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:thunderbird.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Thunderbird\\Profiles\\*\\crashes",
+   "owner": "Thunderbird",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:thunderbird.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\component_crx_cache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\extensions_crx_cache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\GPUPersistentCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\GraphiteDawnCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\GrShaderCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\ShaderCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Default\\Cache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Profile *\\Cache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Default\\Code Cache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Profile *\\Code Cache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Default\\DawnGraphiteCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Profile *\\DawnGraphiteCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Default\\DawnWebGPUCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Profile *\\DawnWebGPUCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Default\\GPUCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Profile *\\GPUCache",
+   "owner": "Vivaldi",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Crash Reports",
+   "owner": "Vivaldi",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Vivaldi\\User Data\\Crashpad",
+   "owner": "Vivaldi",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vivaldi.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\CachedConfigurations",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\CachedData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\CachedExtensionVSIXs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\CachedProfilesData",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\Code Cache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\Partitions\\*\\DawnGraphiteCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\Partitions\\*\\DawnWebGPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\Partitions\\*\\GPUCache",
+   "owner": "Visual Studio Code and forks",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\Crashpad",
+   "owner": "Visual Studio Code and forks",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Antigravity\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Code\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Cursor\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Devin - Next\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Windsurf - Next\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\VSCodium\\logs",
+   "owner": "Visual Studio Code and forks",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vscode.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Azureus\\cache",
+   "owner": "Vuze/Azureus",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:vuze.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Azureus\\logs",
+   "owner": "Vuze/Azureus",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:vuze.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Azureus\\tmp",
+   "owner": "Vuze/Azureus",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:vuze.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Azureus\\subs\\temp",
+   "owner": "Vuze/Azureus",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:vuze.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Azureus\\updates",
+   "owner": "Vuze/Azureus",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:vuze.xml"
+  },
+  {
+   "pattern": "%Temp%\\AzureusInstall",
+   "owner": "Vuze/Azureus",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:vuze.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Waterfox\\Profiles\\*\\cache2",
+   "owner": "Waterfox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:waterfox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Waterfox\\Profiles\\*\\cache2.*.purge.bg_rm",
+   "owner": "Waterfox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:waterfox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Waterfox\\Profiles\\*\\jumpListCache",
+   "owner": "Waterfox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:waterfox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Waterfox\\Profiles\\*\\OfflineCache",
+   "owner": "Waterfox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:waterfox.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Waterfox\\Profiles\\*\\startupCache",
+   "owner": "Waterfox",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:waterfox.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Waterfox\\Crash Reports",
+   "owner": "Waterfox",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:waterfox.xml"
+  },
+  {
+   "pattern": "%CommonAppData%\\Microsoft\\Windows Defender\\Definition Updates\\Updates",
+   "owner": "Windows Defender",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:windows_defender.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Media Player\\Cache*",
+   "owner": "Windows Media Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:windows_media_player.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Media Player\\Grafikcache\\LocalMLS",
+   "owner": "Windows Media Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:windows_media_player.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Microsoft\\Media Player\\Transcoded Files Cache",
+   "owner": "Windows Media Player",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:windows_media_player.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\VirtualStore\\Program Files*\\WinRAR",
+   "owner": "WinRAR",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:winrar.xml"
+  },
+  {
+   "pattern": "%ProgramFiles%\\WinRAR",
+   "owner": "WinRAR",
+   "kind": "temp",
+   "safe": true,
+   "source": "bleachbit:winrar.xml"
+  },
+  {
+   "pattern": "%PROGRAMFILES%\\Yahoo!\\Messenger\\Cache",
+   "owner": "Yahoo! Messenger",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:yahoo_messenger.xml"
+  },
+  {
+   "pattern": "%PROGRAMFILES%\\Yahoo!\\Messenger\\logs",
+   "owner": "Yahoo! Messenger",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:yahoo_messenger.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Zen\\Profiles\\*\\cache2",
+   "owner": "Zen",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:zen.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Zen\\Profiles\\*\\cache2.*.purge.bg_rm",
+   "owner": "Zen",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:zen.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Zen\\Profiles\\*\\jumpListCache",
+   "owner": "Zen",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:zen.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Zen\\Profiles\\*\\OfflineCache",
+   "owner": "Zen",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:zen.xml"
+  },
+  {
+   "pattern": "%LOCALAPPDATA%\\Zen\\Profiles\\*\\startupCache",
+   "owner": "Zen",
+   "kind": "cache",
+   "safe": true,
+   "source": "bleachbit:zen.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Zen\\Crash Reports",
+   "owner": "Zen",
+   "kind": "crash",
+   "safe": true,
+   "source": "bleachbit:zen.xml"
+  },
+  {
+   "pattern": "%APPDATA%\\Zoom\\logs",
+   "owner": "Zoom",
+   "kind": "logs",
+   "safe": true,
+   "source": "bleachbit:zoom.xml"
+  }
+ ]
+}

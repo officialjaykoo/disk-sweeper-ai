@@ -22,7 +22,7 @@ pub struct DevTool {
     pub path: String,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct EnvInfo {
     pub programs: Vec<Program>,
     /// Appx package names (e.g. Microsoft.WindowsTerminal), lowercase.
@@ -56,7 +56,7 @@ const STOPWORDS: &[&str] = &[
 ];
 
 /// Fuzzy "does this folder belong to something installed?" matcher.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Matcher {
     full: Vec<(String, String)>,
     words: HashMap<String, String>,
@@ -78,6 +78,7 @@ impl Matcher {
     }
 
     /// Returns what the folder name matches, if anything.
+    #[allow(dead_code)]
     pub fn find(&self, folder: &str) -> Option<String> {
         let f = norm_name(folder);
         if f.len() < 3 {

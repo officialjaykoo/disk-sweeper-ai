@@ -70,15 +70,21 @@ pub struct CacheEntry {
 pub type Cache = HashMap<String, CacheEntry>;
 
 impl Job {
-    pub fn from_candidate(id: usize, c: &crate::candidates::Candidate) -> Job {
+    pub fn from_candidate(id: usize, c: &crate::stages::Candidate) -> Job {
         Job {
             id,
-            path: c.path.clone(),
+            path: c.key.clone(),
             size: c.size,
             mtime: c.mtime,
             category: c.category.clone(),
-            match_info: c.match_info.clone(),
-            flag_only: c.flag_only,
+            match_info: format!(
+                "owner: {}; {}; rules lean '{}' because: {}",
+                c.owner,
+                c.match_info,
+                c.rule.verdict.as_str(),
+                c.rule.reason
+            ),
+            flag_only: !c.tickable,
         }
     }
 }
@@ -96,9 +102,10 @@ fn cache_path() -> std::path::PathBuf {
 }
 
 fn cache_key(j: &Job) -> String {
-    // Size bucket: a ±25% change invalidates the cached verdict.
+    // path + size bucket only: the same folder at about the same size keeps its verdict
+    // (a +-25% size change asks again).
     let bucket = if j.size == 0 { 0 } else { (j.size as f64).log(1.25) as i64 };
-    format!("{}|{}|{}", j.path.to_lowercase(), bucket, j.category)
+    format!("{}|{}", j.path.to_lowercase(), bucket)
 }
 
 pub fn load_cache() -> Cache {
@@ -124,6 +131,7 @@ For each item choose a verdict:
 - "delete": safe to delete. It is regenerated automatically or clearly unneeded: caches, temp files, build outputs, crash dumps, data left behind by uninstalled programs.
 - "hold": probably deletable, but the user should check first (may lose settings, saves or logins; needs a big re-download; recently used; owner unclear).
 - "keep": needed by an installed program, or risky to delete.
+Each item says which way the deterministic rules lean and why; disagree only with a concrete reason.
 Be conservative with anything that may hold user data, game saves, settings, credentials, or virtual disks (.vhdx is never "delete").
 Reply with ONLY a JSON array, no prose and no code fences:
 [{"id":<id>,"verdict":"delete|hold|keep","reason":"<one short line in Korean>"}]"#;
