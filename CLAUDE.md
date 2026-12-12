@@ -1,7 +1,7 @@
-# disk-sweeper — notes for AI agents (Claude Code etc.)
+# Disk Sweeper AI — notes for AI agents (Claude Code etc.)
 
-disk-sweeper finds what fills drive C: on Windows 11 and cleans it up in stages.
-People use the GUI (`disk-sweeper.exe`). Agents use the command line below. It runs the
+Disk Sweeper AI (`disk-sweeper-ai.exe`) finds what fills drive C: on Windows 11 and cleans it up in stages.
+People use the GUI. Agents use the command line below. It runs the
 same engine as the GUI (scan, rules, reference list, the user's past decisions, cached AI
 verdicts), so it gives the same verdicts.
 
@@ -39,7 +39,7 @@ The exe is a Windows GUI program. Shells wait for it and print its output only w
 its output is captured:
 
 - Git Bash / Claude Code's Bash tool: run it normally.
-- PowerShell: pipe it, e.g. `& .\disk-sweeper.exe scan --json | Out-String`, then read
+- PowerShell: pipe it, e.g. `& .\disk-sweeper-ai.exe scan --json | Out-String`, then read
   `$LASTEXITCODE`.
 - cmd.exe does not wait for GUI programs: use PowerShell or Bash instead.
 
@@ -50,11 +50,11 @@ translated. `id`, `kind`, `verdict` and the other codes never are.
 ## Commands
 
 ```
-disk-sweeper scan [--json] [--stage 0|1|2|3|info] [--walk] [--lang ko|en]
-disk-sweeper delete --ids a,b,... [--dry-run] [--walk] [--lang ko|en]
-disk-sweeper exclude --ids a,b,...      # "don't show again" (same list as the GUI)
-disk-sweeper exclude --list
-disk-sweeper exclude --remove a,b,...   # show them again (id or path)
+disk-sweeper-ai scan [--json] [--stage 0|1|2|3|info] [--walk] [--lang ko|en]
+disk-sweeper-ai delete --ids a,b,... [--dry-run] [--walk] [--lang ko|en]
+disk-sweeper-ai exclude --ids a,b,...      # "don't show again" (same list as the GUI)
+disk-sweeper-ai exclude --list
+disk-sweeper-ai exclude --remove a,b,...   # show them again (id or path)
 ```
 
 - `scan` without `--json` prints a short text list with ids.
@@ -158,4 +158,4 @@ Let the user answer that dialog. Do not answer it yourself.
   `DISK_SWEEPER_LOG_DIR` redirects logs. `DISK_SWEEPER_INSTANCE=<tag>` gives a test window its own
   single-instance lock, so it can run beside the user's open window. GUI flags for screenshots:
   `--dry-run --no-admin-prompt --lang ko|en --theme dark|light`.
-- Commit locally. Do not push.
+- Commit locally. Push only when the user asks.

@@ -1,8 +1,8 @@
 //! Command line for scripts and AI agents. Same engine and verdicts as the GUI.
 //!
-//!   disk-sweeper scan [--json] [--stage 0|1|2|3|info] [--walk] [--lang ko|en]
-//!   disk-sweeper delete --ids a,b,... [--dry-run] [--walk]      (Recycle Bin only)
-//!   disk-sweeper exclude --ids a,b,... | --list | --remove a,b,...
+//!   disk-sweeper-ai scan [--json] [--stage 0|1|2|3|info] [--walk] [--lang ko|en]
+//!   disk-sweeper-ai delete --ids a,b,... [--dry-run] [--walk]      (Recycle Bin only)
+//!   disk-sweeper-ai exclude --ids a,b,... | --list | --remove a,b,...
 //!
 //! Permanent deletion is GUI-only. See CLAUDE.md for the JSON format and exit codes.
 
@@ -36,9 +36,9 @@ pub fn run(args: &[String]) -> i32 {
 fn usage(msg: &str) -> i32 {
     eprintln!("error: {msg}");
     eprintln!("usage:");
-    eprintln!("  disk-sweeper scan [--json] [--stage 0|1|2|3|info] [--walk] [--lang ko|en]");
-    eprintln!("  disk-sweeper delete --ids a,b,... [--dry-run] [--walk]   (Recycle Bin only)");
-    eprintln!("  disk-sweeper exclude --ids a,b,... | --list | --remove a,b,...");
+    eprintln!("  disk-sweeper-ai scan [--json] [--stage 0|1|2|3|info] [--walk] [--lang ko|en]");
+    eprintln!("  disk-sweeper-ai delete --ids a,b,... [--dry-run] [--walk]   (Recycle Bin only)");
+    eprintln!("  disk-sweeper-ai exclude --ids a,b,... | --list | --remove a,b,...");
     USAGE
 }
 

@@ -1,5 +1,6 @@
 [package]
-name = "disk-sweeper"
+name = "disk-sweeper-ai"
+license = "MIT"
 version = "0.1.0"
 edition = "2021"
 description = "Find what is eating C:, clean it up in stages (rules first, AI only for unclear items), delete only what you tick."

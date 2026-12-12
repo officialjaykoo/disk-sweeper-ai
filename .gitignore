@@ -3,3 +3,6 @@
 /cache
 /data
 /screenshots
+*.log
+*.tmp
+/e2e-logs

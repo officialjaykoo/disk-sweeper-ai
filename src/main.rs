@@ -3,6 +3,9 @@
 // UI strings live in locales/app.yml (Korean + English). `tr!` = translated String.
 rust_i18n::i18n!("locales", fallback = "en");
 
+/// Display name: window title, top bar, README.
+pub const APP_NAME: &str = "Disk Sweeper AI";
+
 macro_rules! tr {
     ($($t:tt)*) => {
         rust_i18n::t!($($t)*).to_string()
@@ -62,7 +65,7 @@ fn main() {
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_inner_size([1400.0, 820.0])
         .with_min_inner_size([900.0, 500.0])
-        .with_title("disk-sweeper");
+        .with_title(APP_NAME);
     if let Ok(icon) = eframe::icon_data::from_png_bytes(app::LOGO_PNG) {
         viewport = viewport.with_icon(std::sync::Arc::new(icon));
     }
@@ -75,7 +78,7 @@ fn main() {
         let bt = std::backtrace::Backtrace::force_capture();
         write_error_log(&format!("panic: {info}\n{bt}"));
     }));
-    if let Err(e) = eframe::run_native("disk-sweeper", options, Box::new(|cc| Ok(Box::new(app::App::new(cc))))) {
+    if let Err(e) = eframe::run_native(APP_NAME, options, Box::new(|cc| Ok(Box::new(app::App::new(cc))))) {
         write_error_log(&format!("window error: {e}"));
     }
 }

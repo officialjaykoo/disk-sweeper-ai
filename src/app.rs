@@ -779,7 +779,7 @@ impl App {
             if let Some(logo) = &self.logo {
                 ui.add(egui::Image::new((logo.id(), egui::vec2(30.0, 30.0))));
             }
-            ui.label(RichText::new("disk-sweeper").size(20.0).strong());
+            ui.label(RichText::new(crate::APP_NAME).size(20.0).strong());
             if delete::dry_run() {
                 badge(ui, &tr!("top.dry_run"), RED);
             }

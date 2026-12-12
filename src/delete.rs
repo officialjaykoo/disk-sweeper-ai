@@ -285,7 +285,7 @@ const CACHE_OWNERS: &[(&str, &[&str], &str)] = &[
 const SYSTEM_PROCS: &[&str] = &[
     "explorer", "svchost", "system", "registry", "csrss", "wininit", "winlogon", "services", "lsass", "dwm",
     "runtimebroker", "searchhost", "startmenuexperiencehost", "shellexperiencehost", "textinputhost", "ctfmon",
-    "sihost", "taskhostw", "conhost", "disk-sweeper", "microsoft", "windows", "packages",
+    "sihost", "taskhostw", "conhost", "disk-sweeper", "disk-sweeper-ai", "microsoft", "windows", "packages",
 ];
 
 /// Running programs that hold caches inside the given targets ("VS Code (code.exe)").

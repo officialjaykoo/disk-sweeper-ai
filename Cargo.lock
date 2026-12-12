@@ -809,7 +809,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "disk-sweeper"
+name = "disk-sweeper-ai"
 version = "0.1.0"
 dependencies = [
  "chrono",

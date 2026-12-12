@@ -1,4 +1,4 @@
-//! One disk-sweeper window at a time.
+//! One Disk Sweeper AI window at a time.
 //!
 //! A named mutex marks the running instance. A second launch brings that window to the
 //! front and exits. The elevated relaunch (`--elevated-from <pid>`) first waits for the
@@ -81,7 +81,7 @@ fn other_instances() -> Vec<u32> {
     let exe = std::env::current_exe()
         .ok()
         .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()))
-        .unwrap_or_else(|| "disk-sweeper.exe".into());
+        .unwrap_or_else(|| "disk-sweeper-ai.exe".into());
     let mut out = Vec::new();
     unsafe {
         let h = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -120,7 +120,7 @@ pub fn focus_existing() -> bool {
         if f.pids.contains(&pid) && IsWindowVisible(hwnd) != 0 {
             let mut buf = [0u16; 64];
             let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
-            if String::from_utf16_lossy(&buf[..n.max(0) as usize]).starts_with("disk-sweeper") {
+            if String::from_utf16_lossy(&buf[..n.max(0) as usize]).starts_with(crate::APP_NAME) {
                 f.hwnd = hwnd;
                 return 0; // stop
             }

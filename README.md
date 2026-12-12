@@ -1,4 +1,20 @@
-# disk-sweeper
+# Disk Sweeper AI
+
+**처음 보는 폴더도 AI가 무엇인지 판단하고 이유를 알려 주는 Windows 디스크 정리 도구.**
+
+![Stage 0 화면](docs/images/stage0.png)
+
+보통의 정리 도구는 미리 아는 캐시·임시 파일만 다룹니다. Disk Sweeper AI는 C: 드라이브 전체를 훑어 AppData에 남은
+잔여물, 사용자 폴더의 도구 폴더, 프로젝트 빌드 산출물까지 후보로 보여 주고, 항목마다 판정(삭제/보류/유지)과 한 문장 이유를 붙입니다.
+
+- **AI 판정**: 규칙과 참조 목록으로 확신할 수 없는 항목만 로컬 Claude Code(`claude -p`)에 묻습니다. 보내는 것은 경로·크기·날짜·매칭
+  정보뿐이고 파일 내용은 보내지 않으며, API 키도 필요 없습니다. 판정은 캐시되어 바뀌지 않고, AI가 규칙과 다르게 보면 **보류**가 됩니다.
+- **이유 표시**: 모든 항목에 왜 지워도 되는지, 왜 확인이 필요한지 한 문장으로 보여 줍니다.
+- **AI 에이전트가 직접 사용**: Claude Code 같은 에이전트가 `disk-sweeper-ai scan --json`으로 목록을 받아 사용자에게 보여 주고,
+  **사용자가 고른 id만** 휴지통으로 옮길 수 있습니다. 에이전트용 규칙은 [`CLAUDE.md`](CLAUDE.md)에 있습니다.
+- **안전**: 체크하고 확인한 항목만 삭제합니다. Windows, Program Files, 문서·사진 같은 개인 폴더, `.ssh` 같은 비밀 폴더는 후보로도 나오지 않습니다.
+
+## 개요
 
 C: 드라이브를 무엇이 차지하는지 빠르게 찾고, **단계(Stage 0–3)별로** 정리 후보를 보여 주며,
 **사용자가 체크하고 확인한 항목만** 삭제하는 Windows 11 x64용 단일 exe 도구입니다. (Rust + egui)
@@ -22,7 +38,7 @@ cd C:\disk-sweeper
 cargo build --release
 ```
 
-결과물: `C:\disk-sweeper\target\release\disk-sweeper.exe` (단일 파일)
+결과물: `C:\disk-sweeper\target\release\disk-sweeper-ai.exe` (단일 파일)
 
 - 아이콘: 원본 로고 `assets\disk-sweeper2.png` → `python tools/make_icon.py`(Pillow)로 모서리를 투명하게 한
   `assets\icon.ico`(16/24/32/48/64/256)와 `assets\icon.png`를 만듭니다. `build.rs`가 ico를 exe 아이콘으로 넣고,
@@ -93,9 +109,9 @@ cargo build --release
 GUI와 같은 엔진·같은 판정입니다. **영구 삭제는 GUI에서만** 가능하고, 명령줄은 휴지통으로만 옮깁니다.
 
 ```
-disk-sweeper scan --json [--stage 0|1|2|3|info]     # 후보 목록(JSON, 경로별로 항상 같은 id)
-disk-sweeper delete --ids a,b,... [--dry-run]       # 고른 id만 휴지통으로
-disk-sweeper exclude --ids a,b | --list | --remove a,b   # 다시 보지 않기 목록
+disk-sweeper-ai scan --json [--stage 0|1|2|3|info]     # 후보 목록(JSON, 경로별로 항상 같은 id)
+disk-sweeper-ai delete --ids a,b,... [--dry-run]       # 고른 id만 휴지통으로
+disk-sweeper-ai exclude --ids a,b | --list | --remove a,b   # 다시 보지 않기 목록
 ```
 
 - 에이전트 규칙: 목록을 사용자에게 보여 주고, **사용자가 고른 id만** 삭제합니다(먼저 `--dry-run`).
@@ -163,3 +179,7 @@ cargo test --release
   게시자 폴더 처리, 디렉터리 블랙리스트)를 Rust로 이식
 - **BleachBit** (GPL): CleanerML의 캐시 위치를 데이터로만 추출
 - **czkawka** (MIT): 임시 파일 확장자 목록, 기본 제외 목록
+
+## 라이선스
+
+MIT — [`LICENSE`](LICENSE)
