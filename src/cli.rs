@@ -12,6 +12,7 @@ use crate::settings::ExcludeList;
 use crate::stages::{self, item_id, Candidate, Kind, Mode, Plan};
 use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Exit codes (documented in CLAUDE.md).
@@ -93,6 +94,73 @@ fn build(force_walk: bool) -> Ctx {
     let excluded = ExcludeList::load().keys();
     let plan = stages::build(&scan.tree, &env, &reference, &excluded, scan.recycle, crate::util::is_admin());
     Ctx { scan, plan }
+}
+
+/// What `scan` showed, per id: `delete` refuses an item whose targets changed or that grew
+/// a lot since then, so the agent never deletes something the user did not see.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+struct Shown {
+    targets: Vec<String>,
+    size: u64,
+    /// Unix seconds.
+    at: i64,
+}
+
+/// A scan is "recent" for this long.
+const SHOWN_MAX_AGE: i64 = 24 * 3600;
+
+fn shown_path() -> PathBuf {
+    crate::util::data_dir().join("cache").join("cli-last-scan.json")
+}
+
+fn load_shown() -> HashMap<String, Shown> {
+    std::fs::read_to_string(shown_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// Remember the items a scan printed (merged with earlier scans; old entries dropped).
+fn save_shown(items: &[&Candidate], now: i64) {
+    let mut all = load_shown();
+    all.retain(|_, s| now - s.at <= SHOWN_MAX_AGE);
+    for c in items {
+        all.insert(c.id(), shown(c, now));
+    }
+    let path = shown_path();
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, serde_json::to_string(&all).unwrap_or_default()).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+fn target_sig(c: &Candidate) -> Vec<String> {
+    let mut v: Vec<String> = c
+        .targets
+        .iter()
+        .map(|t| format!("{}|{}|{}", crate::safety::norm(&t.path), t.keep_root, t.filter.describe().trim()))
+        .collect();
+    v.sort();
+    v
+}
+
+fn shown(c: &Candidate, now: i64) -> Shown {
+    Shown { targets: target_sig(c), size: c.size, at: now }
+}
+
+/// Why `delete` refuses this item compared with what `scan` showed: (code, detail).
+fn changed_since_scan(saved: Option<&Shown>, c: &Candidate, now: i64) -> Option<(&'static str, String)> {
+    let Some(s) = saved.filter(|s| now - s.at <= SHOWN_MAX_AGE && s.at <= now + 60) else {
+        return Some(("not_scanned", "run scan again and show the user the list first".into()));
+    };
+    if s.targets != target_sig(c) {
+        return Some(("changed", "its folders changed since the scan".into()));
+    }
+    // Grew by more than 10% (and more than 1 MB): the user saw a different size.
+    if c.size > s.size + s.size / 10 && c.size - s.size > 1024 * 1024 {
+        return Some(("changed", format!("size grew from {} to {} bytes since the scan", s.size, c.size)));
+    }
+    None
 }
 
 fn disk() -> Value {
@@ -214,6 +282,7 @@ fn scan(args: &[String]) -> i32 {
     } else {
         Vec::new()
     };
+    save_shown(&items, chrono::Utc::now().timestamp());
     if flag(args, "--json") {
         let tb = &plan.tier_b;
         let out = json!({
@@ -260,15 +329,15 @@ fn scan(args: &[String]) -> i32 {
 }
 
 enum Found<'a> {
-    Item(usize, &'a Candidate),
+    Item(&'a Candidate),
     Info(String),
     Excluded(String),
     Unknown,
 }
 
 fn find<'a>(plan: &'a Plan, excluded: &ExcludeList, id: &str) -> Found<'a> {
-    if let Some((i, c)) = plan.cands.iter().enumerate().find(|(_, c)| c.id() == id) {
-        return Found::Item(i, c);
+    if let Some(c) = plan.cands.iter().find(|c| c.id() == id) {
+        return Found::Item(c);
     }
     if let Some(i) = plan.info.iter().find(|i| item_id(&i.path) == id) {
         return Found::Info(i.path.clone());
@@ -291,14 +360,17 @@ fn delete_cmd(args: &[String]) -> i32 {
     let mut items: Vec<DelItem> = Vec::new();
     let mut slot: HashMap<usize, usize> = HashMap::new(); // DelItem index -> results index
     let mut refused = false;
+    let shown = load_shown();
+    let now = chrono::Utc::now().timestamp();
     for id in &want {
         let r = match find(&ctx.plan, &excluded, id) {
-            Found::Item(i, c) => match cli_refusal(c) {
-                Some(why) => json!({ "id": id, "status": "refused", "reason": why, "path": c.key }),
-                None => {
+            Found::Item(c) => match (cli_refusal(c), changed_since_scan(shown.get(id), c, now)) {
+                (Some(why), _) => json!({ "id": id, "status": "refused", "reason": why, "path": c.key }),
+                (None, Some((why, detail))) => json!({ "id": id, "status": "refused", "reason": why, "detail": detail, "path": c.key }),
+                (None, None) => {
                     slot.insert(items.len(), results.len());
                     items.push(DelItem {
-                        cand: i,
+                        key: c.key.clone(),
                         stage: c.stage,
                         title: c.title.clone(),
                         targets: c.targets.clone(),
@@ -329,7 +401,7 @@ fn delete_cmd(args: &[String]) -> i32 {
         for (n, o) in outcomes.iter().enumerate() {
             // outcomes follow `items` order (no Recycle Bin emptying in the CLI)
             let Some(&ri) = slot.get(&n) else { continue };
-            let c = &ctx.plan.cands[o.cand];
+            let Some(c) = ctx.plan.cands.iter().find(|c| c.key == o.key) else { continue };
             let status = if delete::dry_run() && o.refused.as_deref() == Some(tr!("del.dry_run").as_str()) {
                 "dry_run"
             } else if o.refused.is_some() {
@@ -417,7 +489,7 @@ fn exclude(args: &[String]) -> i32 {
         let ctx = build(flag(args, "--walk"));
         for id in want {
             let r = match find(&ctx.plan, &list, &id) {
-                Found::Item(_, c) => {
+                Found::Item(c) => {
                     list.add(&c.key, &c.title);
                     json!({ "id": id, "status": "excluded", "path": c.key })
                 }
@@ -438,4 +510,57 @@ fn exclude(args: &[String]) -> i32 {
     }
     println!("{}", serde_json::to_string_pretty(&json!({ "results": results })).unwrap());
     code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai::Verdict;
+    use crate::stages::{test_candidate, Target};
+    use crate::winclean::Filter;
+
+    /// P1-2: `delete` refuses an id whose targets changed or that grew a lot since the scan the
+    /// user saw, or that no recent scan showed.
+    #[test]
+    fn delete_refuses_items_changed_since_scan() {
+        let now = 1_800_000_000;
+        let c = test_candidate(r"C:\proj\target", Kind::Build, true, Verdict::Delete);
+        let saved = shown(&c, now - 60);
+        assert_eq!(changed_since_scan(Some(&saved), &c, now), None);
+        // Same id (same key), but the folders behind it changed.
+        let mut other = c.clone();
+        other.targets = vec![Target { path: r"C:\proj".into(), keep_root: false, filter: Filter::All }];
+        assert_eq!(changed_since_scan(Some(&saved), &other, now).map(|r| r.0), Some("changed"));
+        let mut contents = c.clone();
+        contents.targets[0].keep_root = true;
+        assert_eq!(changed_since_scan(Some(&saved), &contents, now).map(|r| r.0), Some("changed"));
+        let mut more = c.clone();
+        more.targets.push(Target { path: r"C:\proj\other".into(), keep_root: false, filter: Filter::All });
+        assert_eq!(changed_since_scan(Some(&saved), &more, now).map(|r| r.0), Some("changed"));
+        // Order and case of the targets do not matter.
+        let mut same = more.clone();
+        same.targets.reverse();
+        same.targets[0].path = same.targets[0].path.to_uppercase();
+        assert_eq!(changed_since_scan(Some(&shown(&more, now)), &same, now), None);
+        // Size: shrinking or a small growth is fine; more than 10% (and > 1 MB) is not.
+        let mb = 1024 * 1024;
+        let mut big = c.clone();
+        big.size = 100 * mb;
+        let saved_big = shown(&big, now);
+        big.size = 50 * mb;
+        assert_eq!(changed_since_scan(Some(&saved_big), &big, now), None);
+        big.size = 109 * mb;
+        assert_eq!(changed_since_scan(Some(&saved_big), &big, now), None);
+        big.size = 111 * mb;
+        assert_eq!(changed_since_scan(Some(&saved_big), &big, now).map(|r| r.0), Some("changed"));
+        let mut tiny = c.clone();
+        tiny.size = 1000;
+        let saved_tiny = shown(&tiny, now);
+        tiny.size = 5000; // +400%, but only a few KB
+        assert_eq!(changed_since_scan(Some(&saved_tiny), &tiny, now), None);
+        // Never shown, or shown too long ago.
+        assert_eq!(changed_since_scan(None, &c, now).map(|r| r.0), Some("not_scanned"));
+        let old = shown(&c, now - SHOWN_MAX_AGE - 1);
+        assert_eq!(changed_since_scan(Some(&old), &c, now).map(|r| r.0), Some("not_scanned"));
+    }
 }

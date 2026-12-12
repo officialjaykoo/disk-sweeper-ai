@@ -149,6 +149,46 @@ fn quote_arg(a: &str) -> String {
     out
 }
 
+/// A plain error box (used before any window exists). Also printed to stderr.
+pub fn message_box(title: &str, text: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+    eprintln!("{text}");
+    let (t, c) = (to_wide(text), to_wide(title));
+    unsafe {
+        MessageBoxW(std::ptr::null_mut(), t.as_ptr(), c.as_ptr(), MB_OK | MB_ICONERROR);
+    }
+}
+
+/// The GUI's own options. Anything else stops the app before a window opens, so a typo such
+/// as `--dryrun` can never start a real (not dry-run) window.
+pub fn check_gui_args(args: &[String]) -> Result<(), String> {
+    const FLAGS: &[&str] = &["--dry-run", "--no-admin-prompt"];
+    const TABS: &[&str] = &["start", "stage0", "stage1", "stage2", "stage3", "info", "tree", "env", "settings", "log"];
+    let mut i = 1;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if FLAGS.contains(&a) {
+            i += 1;
+            continue;
+        }
+        let allowed: Option<&[&str]> = match a {
+            "--lang" => Some(&["ko", "en"]),
+            "--theme" => Some(&["dark", "light"]),
+            "--tab" => Some(TABS),
+            "--elevated-from" => Some(&[]),
+            _ => None,
+        };
+        let Some(allowed) = allowed else { return Err(format!("unknown option {a:?}")) };
+        let Some(v) = args.get(i + 1) else { return Err(format!("{a} needs a value")) };
+        let ok = if allowed.is_empty() { v.parse::<u32>().is_ok() } else { allowed.contains(&v.as_str()) };
+        if !ok {
+            return Err(format!("{a} {v:?}: not a valid value"));
+        }
+        i += 2;
+    }
+    Ok(())
+}
+
 /// Relaunch this exe elevated ("Run as administrator") with the same arguments plus
 /// `--elevated-from <this pid>`. Returns false if UAC was declined or the launch failed.
 /// `DISK_SWEEPER_TEST_RELAUNCH_VERB=open` relaunches without UAC (tests only).
@@ -178,7 +218,37 @@ pub fn relaunch_as_admin() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::quote_arg;
+    use super::{check_gui_args, quote_arg};
+
+    /// P1-6: unknown or misspelled GUI options stop the app instead of being ignored.
+    #[test]
+    fn gui_args_are_checked() {
+        let a = |v: &[&str]| std::iter::once("disk-sweeper-ai.exe").chain(v.iter().copied()).map(String::from).collect::<Vec<_>>();
+        for ok in [
+            &[][..],
+            &["--dry-run"],
+            &["--dry-run", "--no-admin-prompt", "--lang", "ko", "--theme", "dark", "--tab", "stage0"],
+            &["--lang", "en", "--elevated-from", "1234", "--dry-run"],
+        ] {
+            assert!(check_gui_args(&a(ok)).is_ok(), "{ok:?}");
+        }
+        for bad in [
+            &["--dryrun"][..],
+            &["--dry_run"],
+            &["-dry-run"],
+            &["dry-run"],
+            &["--Dry-Run"],
+            &["--dry-run=1"],
+            &["--lang"],
+            &["--lang", "fr"],
+            &["--theme", "--dry-run"],
+            &["--tab", "stage9"],
+            &["--elevated-from", "x"],
+            &["--dry-run", "extra"],
+        ] {
+            assert!(check_gui_args(&a(bad)).is_err(), "{bad:?} accepted");
+        }
+    }
 
     #[test]
     fn quoting_for_relaunch() {

@@ -13,7 +13,8 @@ use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATT
 
 #[derive(Clone)]
 pub struct DelItem {
-    pub cand: usize,
+    /// The candidate's key: results are matched back by key, never by list position.
+    pub key: String,
     pub stage: u8,
     pub title: String,
     pub targets: Vec<Target>,
@@ -63,7 +64,7 @@ impl Stats {
 
 #[derive(Clone)]
 pub struct DelOutcome {
-    pub cand: usize,
+    pub key: String,
     pub path: String,
     pub mode: Mode,
     pub stats: Stats,
@@ -168,8 +169,17 @@ pub fn remove_tree(p: &Path, keep_root: bool, st: &mut Stats) -> bool {
     remove_one(st, true)
 }
 
+/// A junction / symbolic link is never entered: `root` itself must be a real folder.
+fn is_link(p: &Path) -> bool {
+    fs::symlink_metadata(p).is_ok_and(|m| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
+}
+
 /// Delete only the files under `root` that `filter` accepts (any depth, never following links).
 fn remove_filtered(root: &Path, filter: &Filter, now: u32, mode: Mode, st: &mut Stats) -> bool {
+    if is_link(root) {
+        st.failures.push((display(root), tr!("del.link_root")));
+        return false;
+    }
     let rd = match fs::read_dir(root) {
         Ok(r) => r,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
@@ -215,6 +225,10 @@ fn remove_filtered(root: &Path, filter: &Filter, now: u32, mode: Mode, st: &mut 
 /// Move a target to the Recycle Bin (the whole folder, or each child when keep_root).
 fn recycle_target(t: &Target, st: &mut Stats) -> bool {
     let vp = verbatim(&t.path);
+    if is_link(&vp) {
+        st.failures.push((t.path.clone(), tr!("del.link_root")));
+        return false;
+    }
     let paths: Vec<PathBuf> = if t.keep_root {
         match fs::read_dir(&vp) {
             Ok(rd) => rd.flatten().map(|e| e.path()).collect(),
@@ -233,6 +247,12 @@ fn recycle_target(t: &Target, st: &mut Stats) -> bool {
             return false;
         }
         let d = display(&p);
+        if is_link(&p) {
+            // What the Shell does with a junction is not certain: leave links in place.
+            st.failures.push((d, tr!("del.link_left")));
+            all = false;
+            continue;
+        }
         let before = winclean::measure(&d, &Filter::All);
         if !before.exists {
             continue;
@@ -339,18 +359,50 @@ pub fn log_dir() -> PathBuf {
     crate::util::data_dir().join("logs")
 }
 
+/// Both safety gates for one target: the path rules, then the real disk (links, final path).
+fn check_target(t: &Target) -> Result<(), String> {
+    safety().can_delete(&t.path, t.keep_root)?;
+    safety().check_on_disk(&t.path, t.keep_root)
+}
+
+/// A new log file that no other run uses (milliseconds + process id, never overwritten).
+fn open_log(dir: &Path) -> std::io::Result<(fs::File, PathBuf)> {
+    fs::create_dir_all(dir)?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
+    let pid = std::process::id();
+    let mut last = None;
+    for n in 0..100 {
+        let name = if n == 0 { format!("delete-{stamp}-{pid}.log") } else { format!("delete-{stamp}-{pid}-{n}.log") };
+        let p = dir.join(name);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&p) {
+            Ok(f) => return Ok((f, p)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
+            Err(e) => return Err(e),
+        }
+    }
+    Err(last.unwrap_or_else(|| std::io::Error::other("no free log file name")))
+}
+
 /// Delete confirmed items one by one, writing a log. `progress(i, outcome)` after each item.
 /// Order: empty the Recycle Bin first (so recycled items of this run are not purged with it),
 /// then each item; a service named by an item is stopped before and restarted after it.
 /// `ctl.cancel` stops at the next file; the remaining items are reported as cancelled.
-pub fn run(items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &DelOutcome)) -> (Vec<DelOutcome>, PathBuf) {
-    let dir = log_dir();
-    let _ = fs::create_dir_all(&dir);
-    let log_path = dir.join(format!("delete-{}.log", chrono::Local::now().format("%Y%m%d-%H%M%S")));
-    let mut log = fs::File::create(&log_path).ok();
-    let mut w = |s: String| {
-        if let Some(f) = log.as_mut() {
-            let _ = writeln!(f, "{s}");
+/// Nothing is deleted without a log: if the log cannot be written, every item is refused, and
+/// each item's "start" line is on disk before anything of it is touched.
+pub fn run(items: &[DelItem], ctl: Arc<Ctl>, progress: impl FnMut(usize, &DelOutcome)) -> (Vec<DelOutcome>, PathBuf) {
+    run_in(&log_dir(), items, ctl, progress)
+}
+
+fn run_in(dir: &Path, items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &DelOutcome)) -> (Vec<DelOutcome>, PathBuf) {
+    let (mut log, log_path, log_error) = match open_log(dir) {
+        Ok((f, p)) => (Some(f), p, None),
+        Err(e) => (None, dir.to_path_buf(), Some(e.to_string())),
+    };
+    // Returns false if the line did not reach the disk.
+    let mut w = |s: String| -> bool {
+        match log.as_mut() {
+            Some(f) => writeln!(f, "{s}").and_then(|_| f.flush()).and_then(|_| f.sync_data()).is_ok(),
+            None => false,
         }
     };
     w("time\tresult\tstage\tmode\tverdict\tsize\tfreed\tpath".into());
@@ -366,8 +418,19 @@ pub fn run(items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &De
         let mut notes = Vec::new();
         *ctl.current.lock().unwrap() = it.title.clone();
         let skipped_by_cancel = ctl.cancelled();
+        let logged = !skipped_by_cancel && log_error.is_none() && {
+            let mut ok = w(format!("{time}\tSTART\t{}\t{}\t{}\t{}\t\t{}", it.stage, it.mode.label(), it.verdict, it.size, it.title));
+            for t in &it.targets {
+                ok &= w(format!("\t\tstart target: {}{}{}", t.path, if t.keep_root { " (contents only)" } else { "" }, t.filter.describe()));
+            }
+            ok
+        };
         if skipped_by_cancel {
             refused = Some(tr!("del.cancelled"));
+            complete = false;
+        } else if !logged {
+            let why = log_error.clone().unwrap_or_else(|| tr!("del.log_write_failed"));
+            refused = Some(tr!("del.no_log", path = log_path.display(), why = why));
             complete = false;
         } else if it.mode == Mode::EmptyRecycleBin {
             if dry_run() {
@@ -385,7 +448,7 @@ pub fn run(items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &De
         } else {
             // Every target must pass the safety gate, or the whole item is refused.
             for t in &it.targets {
-                if let Err(why) = safety().can_delete(&t.path, t.keep_root) {
+                if let Err(why) = check_target(t) {
                     refused = Some(format!("{}: {why}", t.path));
                     break;
                 }
@@ -404,6 +467,12 @@ pub fn run(items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &De
                     notes.push(format!("net stop {svc}: {}", if ok { "ok".into() } else { out.lines().next().unwrap_or("").to_string() }));
                 }
                 for t in &it.targets {
+                    // Checked again right before acting: the disk may have changed meanwhile.
+                    if let Err(why) = check_target(t) {
+                        st.failures.push((t.path.clone(), why));
+                        complete = false;
+                        continue;
+                    }
                     complete &= delete_target(t, it.mode, &mut st);
                 }
                 if let (Some(svc), true) = (it.stop_service, stopped) {
@@ -440,7 +509,7 @@ pub fn run(items: &[DelItem], ctl: Arc<Ctl>, mut progress: impl FnMut(usize, &De
             w(format!("\t\tskipped: {p}\t{e}"));
         }
         st.ctl = None;
-        let o = DelOutcome { cand: it.cand, path: it.title.clone(), mode: it.mode, stats: st, complete, refused, cancelled };
+        let o = DelOutcome { key: it.key.clone(), path: it.title.clone(), mode: it.mode, stats: st, complete, refused, cancelled };
         progress(n, &o);
         outcomes.push(o);
     }
@@ -513,7 +582,7 @@ mod tests {
     }
 
     fn item(targets: Vec<Target>, mode: Mode) -> DelItem {
-        DelItem { cand: 0, stage: 9, title: "test".into(), targets, mode, stop_service: None, size: 0, verdict: "test".into() }
+        DelItem { key: "test".into(), stage: 9, title: "test".into(), targets, mode, stop_service: None, size: 0, verdict: "test".into() }
     }
 
     #[test]
@@ -607,6 +676,114 @@ mod tests {
         assert!(out[0].complete, "{:?}", out[0].stats.failures);
         assert_eq!(out[0].stats.freed, 1001);
         assert!(rb.exists() && fs::read_dir(&rb).unwrap().next().is_none());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    fn junction(link: &Path, target: &Path) {
+        let out = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
+        assert!(out.status.success(), "mklink failed: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    fn t(p: &Path, keep_root: bool, filter: Filter) -> Target {
+        Target { path: p.to_string_lossy().into(), keep_root, filter }
+    }
+
+    /// P0-2: a path that became a junction after the scan, a junction in the middle of the path,
+    /// and a junction as the target root are all refused; nothing outside is touched.
+    #[test]
+    fn junction_swapped_in_after_scan_is_refused() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-sw-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let outside = base.join("outside");
+        fs::create_dir_all(outside.join("deep")).unwrap();
+        fs::write(outside.join("keep.txt"), b"must survive").unwrap();
+        fs::write(outside.join("deep").join("old.log"), b"must survive").unwrap();
+        let past = std::time::SystemTime::now() - std::time::Duration::from_secs(90 * 86400);
+        fs::File::options().write(true).open(outside.join("deep").join("old.log")).unwrap().set_modified(past).unwrap();
+        let count = || fs::read_dir(&outside).unwrap().count();
+
+        // At scan time "cache" is a real folder; before the delete it is swapped for a junction.
+        let cache = base.join("app").join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join("x.tmp"), b"x").unwrap();
+        let logs = base.join("logs");
+        let modes = [
+            (Filter::All, Mode::Permanent, true),
+            (Filter::All, Mode::Permanent, false),
+            (Filter::All, Mode::Recycle, true),
+            (Filter::All, Mode::Recycle, false),
+            (Filter::OlderThan { days: 30, exts: vec![".log".into()] }, Mode::Permanent, true),
+            (Filter::OlderThan { days: 30, exts: vec![".log".into()] }, Mode::Recycle, true),
+        ];
+        let items: Vec<DelItem> = modes.iter().map(|(f, m, keep)| item(vec![t(&cache, *keep, f.clone())], *m)).collect();
+        fs::remove_dir_all(&cache).unwrap();
+        junction(&cache, &outside);
+        for it in &items {
+            let (out, _) = run_in(&logs, std::slice::from_ref(it), Arc::default(), |_, _| {});
+            let why = out[0].refused.clone().unwrap_or_default();
+            assert!(why.contains("junction"), "{:?} {:?}: not refused ({why})", it.mode, it.targets[0].filter);
+            assert_eq!(out[0].stats.freed, 0);
+        }
+        assert!(cache.exists(), "the link itself is left alone");
+        // Junction in the middle of the path: app2 -> app, target app2\cache\deep.
+        junction(&base.join("app2"), &base.join("app"));
+        let it = item(vec![t(&base.join("app2").join("cache").join("deep"), true, Filter::All)], Mode::Permanent);
+        let (out, _) = run_in(&logs, &[it], Arc::default(), |_, _| {});
+        assert!(out[0].refused.as_deref().is_some_and(|r| r.contains("junction")), "{:?}", out[0].refused);
+        assert_eq!(count(), 2);
+        assert!(outside.join("keep.txt").exists() && outside.join("deep").join("old.log").exists(), "junction target was touched!");
+
+        // The engine's own root checks (second line of defence, below the gate).
+        let mut st = Stats::default();
+        assert!(!remove_filtered(&verbatim(&cache.to_string_lossy()), &Filter::All, crate::util::now_unix(), Mode::Permanent, &mut st));
+        assert!(!recycle_target(&t(&cache, true, Filter::All), &mut st));
+        assert_eq!(st.failures.len(), 2);
+        assert!(outside.join("deep").join("old.log").exists());
+
+        // Recycle, contents only: a junction among the children is left in place, not followed.
+        let rb = base.join("rb");
+        fs::create_dir_all(&rb).unwrap();
+        fs::write(rb.join("y.txt"), b"y").unwrap();
+        junction(&rb.join("link"), &outside);
+        let (out, _) = run_in(&logs, &[item(vec![t(&rb, true, Filter::All)], Mode::Recycle)], Arc::default(), |_, _| {});
+        assert!(out[0].refused.is_none(), "{:?}", out[0].refused);
+        assert!(!out[0].complete && out[0].stats.files == 1 && !rb.join("y.txt").exists());
+        assert!(rb.join("link").exists() && outside.join("keep.txt").exists());
+        fs::remove_dir_all(&base).unwrap();
+        assert!(!outside.exists());
+    }
+
+    /// P1-5: no log, no delete; each item's start line is on disk first; log names never collide.
+    #[test]
+    fn log_is_required_and_written_first() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-log-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let victim = base.join("victim");
+        fs::create_dir_all(&victim).unwrap();
+        fs::write(victim.join("a.txt"), b"a").unwrap();
+        // The log folder cannot be created (a file is in the way): everything is refused.
+        let blocker = base.join("not-a-dir");
+        fs::write(&blocker, b"file").unwrap();
+        let it = item(vec![t(&victim, false, Filter::All)], Mode::Permanent);
+        let (out, _) = run_in(&blocker.join("logs"), std::slice::from_ref(&it), Arc::default(), |_, _| {});
+        assert!(out[0].refused.is_some() && !out[0].complete);
+        assert!(victim.join("a.txt").exists(), "deleted without a log");
+
+        // With a log: a START line for the item comes before its result line.
+        let logs = base.join("logs");
+        let mut seen = Vec::new();
+        let (out, log) = run_in(&logs, &[it], Arc::default(), |_, o| seen.push(o.complete));
+        assert!(out[0].complete && !victim.exists());
+        let text = fs::read_to_string(&log).unwrap();
+        let start = text.find("\tSTART\t").expect("no start line");
+        let done = text.find("\tdeleted\t").expect("no result line");
+        assert!(start < done, "{text}");
+        assert!(text.contains("start target:"));
+        // Two runs in the same second get different files; neither is overwritten.
+        let (_, l1) = run_in(&logs, &[], Arc::default(), |_, _| {});
+        let (_, l2) = run_in(&logs, &[], Arc::default(), |_, _| {});
+        assert_ne!(l1, l2);
+        assert!(l1.exists() && l2.exists() && log.exists());
         fs::remove_dir_all(&base).unwrap();
     }
 }

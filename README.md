@@ -64,6 +64,8 @@ cargo build --release
     `data\settings.json`에 저장. 어두운 테마면 창 제목 표시줄도 어둡게 바뀝니다)
   - `--smoke [--walk] [--top N] [--ai N] [--lang ko|en]` : GUI 없이 스캔 → 단계별 회수 가능 용량/상위 항목 출력
     (삭제 없음, 기본 English)
+  - 모르는 옵션이나 잘못된 값(예: `--dryrun` 오타)은 오류 상자만 띄우고 **창을 열지 않습니다**
+    (오타 때문에 실제 삭제 모드로 열리는 일이 없도록).
 
 ## 화면
 
@@ -82,9 +84,13 @@ cargo build --release
 
 ## 탭
 
-- **Start**: 단계별 회수 가능 용량(권장 = 최종 판정이 delete인 항목 / 전체), Windows tier (b) 크기, 정보 전용 합계.
+- **Start**: 단계별 회수 가능 용량(권장 / 전체), Windows tier (b) 크기, 정보 전용 합계.
+  **권장**은 최종 판정이 delete이고 그 판정이 확인된 항목만입니다: 내 결정, 확실한 규칙, 또는 규칙과 AI가 같은 의견.
+  AI에게 묻지 않은 규칙의 짐작(rule_unconfirmed)은 판정이 delete여도 권장에 넣지 않습니다.
+  "권장 항목 체크" 버튼은 **휴지통 비우기를 체크하지 않습니다**(직접 체크해야 함).
 - **Stage 0 · 기본 정리** (규칙만, AI 없음, 영구 삭제)
-  - 휴지통 비우기, 사용자 Temp, Edge/Chrome/Firefox **캐시만**(Cache, Code Cache, GPUCache / cache2 —
+  - 휴지통 비우기, 사용자 Temp(`TEMP`가 표준 `AppData\Local\Temp`나 `C:\Windows\Temp`가 아니면 hold·휴지통으로만),
+    Edge/Chrome/Firefox **캐시만**(Cache, Code Cache, GPUCache / cache2 —
     쿠키·비밀번호·기록·프로필은 절대 건드리지 않음), 썸네일 캐시, 크래시 덤프, 30일 지난 로그, 중단된 다운로드.
   - Windows (a) 내용 삭제 가능(관리자 필요): `C:\Windows\Temp`, `SoftwareDistribution\Download`
     (wuauserv 중지 → 삭제 → 재시작), 배달 최적화 캐시, `Windows\Logs`, `Panther`, `Minidump`, `MEMORY.DMP`,
@@ -115,7 +121,9 @@ disk-sweeper-ai exclude --ids a,b | --list | --remove a,b   # 다시 보지 않�
 ```
 
 - 에이전트 규칙: 목록을 사용자에게 보여 주고, **사용자가 고른 id만** 삭제합니다(먼저 `--dry-run`).
-- 거부: Windows 폴더 항목, 휴지통 비우기, 정보 전용, 다시 보지 않기 항목, 관리자 필요 항목, 모르는 id.
+- 거부: Windows 폴더 항목, 휴지통 비우기, 정보 전용, 다시 보지 않기 항목, 관리자 필요 항목, 모르는 id,
+  그리고 **스캔 뒤 바뀐 항목**: `delete`는 다시 스캔해 `scan`이 보여 준 것(`cache\cli-last-scan.json`, 24시간)과 비교하고,
+  대상 폴더가 달라졌거나 10% 넘게(1 MB 이상) 커졌으면 `changed`, 최근 스캔에 없던 id는 `not_scanned`로 거부합니다.
 - 종료 코드: 0 완료, 1 사용법 오류(아무것도 안 함), 2 일부 id 거부, 3 일부 실패/부분 완료(잠긴 파일 등).
 - GUI 프로그램이라 출력을 받아야 셸이 기다립니다: Git Bash는 그대로, PowerShell은 `| Out-String`.
 
@@ -158,9 +166,16 @@ hold 항목에는 한 줄 이유가 붙습니다(규칙과 AI가 다를 때는 �
 - `C:\marmot`, `C:\lantern-festival`, `.ssh` 등 비밀 폴더는 삭제 후보로 제시하지 않음
 - 삭제 직전 대상 경로마다 한 번 더 검사(보호 경로·상위 폴더·프로필/AppData 컨테이너·브라우저 프로필 거부).
   하나라도 거부되면 그 항목 전체를 거부
+- 그리고 **실제 디스크에서** 한 번 더(항목 시작 전과 대상마다 지우기 직전):
+  - 경로의 어느 부분이든(대상 자신 포함) 정션·심볼릭 링크면 거부 — 스캔 뒤 폴더가 정션으로 바뀐 경우도 포함
+  - 실제 최종 경로(8.3 짧은 이름 등을 푼 경로)로 위 검사를 다시 통과해야 함
+  - 안에 브라우저 프로필(`User Data\Local State`, `Login Data`, `profiles.ini`, `cookies.sqlite` 등)이 있으면 거부.
+    `AppData\Local\Google`, `Roaming\Mozilla`처럼 브라우저 프로필을 담은 상위 폴더는 이름만으로도 거부
+- 이 프로그램 자신의 exe 폴더와 데이터 폴더(logs, cache, data)는 어디에 있든 보호
 - 정션/심볼릭 링크는 따라가지 않음, 잠긴 파일은 건너뛰고 보고, `\\?\` 경로 사용
 - 체크 + 확인한 항목 외에는 아무것도 삭제하지 않음. 레지스트리 정리 없음
-- 로그: `C:\disk-sweeper\logs\delete-날짜-시간.log` (단계, 모드, 판정, 크기, 대상 경로, 건너뛴 파일, 취소)
+- 로그: `C:\disk-sweeper\logs\delete-날짜-시간-밀리초-pid.log` (단계, 모드, 판정, 크기, 대상 경로, 건너뛴 파일, 취소).
+  항목마다 **지우기 전에** START 줄을 디스크에 기록하고, 로그를 만들거나 쓸 수 없으면 아무것도 지우지 않습니다
 - 오류 로그: 패닉이나 창 생성 실패는 `C:\disk-sweeper\logs\error.log`에 기록
 
 ## 테스트
@@ -170,7 +185,8 @@ cargo test --release
 ```
 
 삭제 테스트는 `%TEMP%\disk-sweeper-test-*` 임시 폴더 안에서만 수행합니다(예약 이름, 읽기 전용, 잠긴 파일,
-외부를 가리키는 정션, 확장자/기간 필터, 휴지통 이동 — 휴지통 테스트 파일은 실제 휴지통에 들어갑니다).
+외부를 가리키는 정션, 스캔 뒤 정션으로 바뀐 폴더, 경로 중간의 정션, 가짜 브라우저 프로필, 로그 실패,
+확장자/기간 필터, 휴지통 이동 — 휴지통 테스트 파일은 실제 휴지통에 들어갑니다).
 
 ## 가져온 것 (재구현, 코드 복사 없음)
 

@@ -173,8 +173,17 @@ impl Candidate {
         }
     }
 
+    /// Recommended = verdict "delete" that someone actually confirmed: J's own decision, a sure
+    /// rule, or the AI agreeing with the rule. A rule's unconfirmed lean is never recommended.
     pub fn recommended(&self) -> bool {
-        self.deleted.is_none() && self.verdict().0 == Verdict::Delete
+        let confirmed = self.user.is_some() || self.rule.sure || matches!(self.ai, AiState::Done { .. });
+        self.deleted.is_none() && confirmed && self.verdict().0 == Verdict::Delete
+    }
+
+    /// Ticked by "Tick recommended". Emptying the Recycle Bin is permanent and is only ever
+    /// ticked by hand.
+    pub fn bulk_tick(&self) -> bool {
+        self.tickable && self.kind != Kind::RecycleBin && self.recommended()
     }
 }
 
@@ -259,13 +268,37 @@ impl<'a> B<'a> {
             }
             return m;
         }
+        // Not in the tree: never measure (or offer) through a junction or link.
+        if crate::safety::link_in_path(&t.path).is_some() {
+            return Measure::default();
+        }
         measure(&t.path, &t.filter)
+    }
+
+    /// A browser profile somewhere inside `path` (from the tree, a few levels down).
+    fn browser_profile_in_tree(&self, path: &str) -> bool {
+        let Some(n) = self.tree.find(path) else { return false };
+        let mut stack = vec![(n, 0usize)];
+        while let Some((d, depth)) = stack.pop() {
+            let kids = self.tree.children(d);
+            let names: Vec<String> = kids.iter().map(|&c| self.tree.name(c).to_string()).collect();
+            if crate::safety::is_browser_profile_dir(self.tree.name(d), &names) {
+                return true;
+            }
+            if depth < 5 {
+                stack.extend(kids.iter().filter(|&&c| self.tree.node(c).is_dir).map(|&c| (c, depth + 1)));
+            }
+        }
+        false
     }
 
     /// Add a candidate; overlapping / protected targets are dropped. Returns true if added.
     fn push(&mut self, mut c: Candidate, min: u64) -> bool {
         c.targets.retain(|t| !safety().is_no_offer(&t.path) || safety().is_windows_tier_a(&t.path, t.keep_root));
         c.targets.retain(|t| !self.overlaps(&t.path));
+        // Browser profiles (cookies, passwords, history) are never inside an offered target.
+        let temp = c.kind == Kind::Temp;
+        c.targets.retain(|t| !crate::safety::is_browser_data_ancestor(&t.path) && (temp || !self.browser_profile_in_tree(&t.path)));
         if c.targets.is_empty() && c.mode != Mode::EmptyRecycleBin {
             return false;
         }
@@ -407,6 +440,9 @@ const NEVER_LEFTOVER: &[&str] = &[
     "elevateddiagnostics", "identities", "low", "fontcache", "squirreltemp", "peerdistrepub", "applicationdata",
     "microsoftedge", "packagecache", "nvidia", "nvidiacorporation", "intel", "amd", "realtek", "sun", "oracle",
     "programdata",
+    // browsers and mail: their folders hold profiles (cookies, passwords, history)
+    "mozilla", "thunderbird", "operasoftware", "bravesoftware", "vivaldi", "chromium", "yandex", "librewolf",
+    "waterfox", "zen", "floorp",
 ];
 
 const CACHE_DIR_NAMES: &[&str] = &[
@@ -505,6 +541,14 @@ fn info_items(b: &mut B, home: &str) {
     }
 }
 
+/// TEMP is `%LOCALAPPDATA%\Temp` or `C:\Windows\Temp` (compared on disk, so 8.3 short names
+/// and different spellings of the same folder match).
+pub fn temp_is_standard(temp: &str, local: &str) -> bool {
+    let real = |p: &str| std::fs::canonicalize(crate::util::verbatim(p)).ok().map(|r| norm(&r.to_string_lossy()));
+    let Some(t) = real(temp) else { return false };
+    [format!(r"{local}\Temp"), r"C:\Windows\Temp".to_string()].iter().any(|s| real(s).as_deref() == Some(t.as_str()))
+}
+
 fn stage0(b: &mut B, home: &str, local: &str, roaming: &str, recycle_bin: u64) {
     let win = tr!("owner.windows");
     if recycle_bin > 0 {
@@ -517,7 +561,14 @@ fn stage0(b: &mut B, home: &str, local: &str, roaming: &str, recycle_bin: u64) {
         }
     }
     let temp = std::env::var("TEMP").map(|t| t.trim_end_matches('\\').to_string()).unwrap_or(format!(r"{local}\Temp"));
-    b.push(b.cand(0, Kind::Temp, &temp, tr!("cat.user_temp"), &win, vec![t_contents(&temp)], sure(Verdict::Delete, tr!("why.user_temp")), Mode::Permanent), MB);
+    // Only the standard Temp folder is trusted as a sure, permanent cleanup. A TEMP that points
+    // anywhere else is offered as "hold", to the Recycle Bin, so nothing goes unchecked.
+    let (rule, mode) = if temp_is_standard(&temp, local) {
+        (sure(Verdict::Delete, tr!("why.user_temp")), Mode::Permanent)
+    } else {
+        (sure(Verdict::Hold, tr!("why.user_temp_unusual", path = temp)), Mode::Recycle)
+    };
+    b.push(b.cand(0, Kind::Temp, &temp, tr!("cat.user_temp"), &win, vec![t_contents(&temp)], rule, mode), MB);
     // Browser caches: Cache, Code Cache, GPUCache only (never cookies, passwords, history, profiles)
     for (browser, ud) in [
         ("Microsoft Edge", format!(r"{local}\Microsoft\Edge\User Data")),
@@ -813,6 +864,18 @@ fn stage1(b: &mut B, roots: &[String]) {
         if NEVER_LEFTOVER.contains(&nn.as_str()) || name.starts_with('{') || nn.starts_with("regid") || b.overlaps(&path) {
             continue;
         }
+        // A folder that holds browser profiles (e.g. "Google"): never a leftover itself;
+        // its other products are judged one level down.
+        if crate::safety::is_browser_data_ancestor(&path) {
+            if level == 0 {
+                for &k in tree.children(n) {
+                    if tree.node(k).is_dir {
+                        todo.push((k, 1, name.clone()));
+                    }
+                }
+            }
+            continue;
+        }
         // The reference list knows this folder (or something inside it): decide by its owner.
         let exact = b.reference.lookup(&path).filter(|e| !e.is_user()).cloned();
         if exact.as_ref().is_some_and(|e| matches!(e.kind.as_str(), "secrets" | "model" | "cache" | "temp" | "logs" | "crash")) {
@@ -1024,5 +1087,100 @@ fn stage2(b: &mut B, home: &str) {
                 }
             }
         }
+    }
+}
+
+/// A candidate for tests: owner "owner", one whole-folder target at `key`.
+#[cfg(test)]
+pub fn test_candidate(key: &str, kind: Kind, sure_rule: bool, rule: Verdict) -> Candidate {
+    Candidate {
+        stage: 1,
+        kind,
+        key: key.to_string(),
+        title: key.to_string(),
+        category: String::new(),
+        owner: "owner".into(),
+        targets: vec![Target { path: key.to_string(), keep_root: false, filter: Filter::All }],
+        size: 100,
+        files: 1,
+        mtime: 0,
+        rule: Rule { verdict: rule, reason: String::new(), sure: sure_rule },
+        ai: AiState::None,
+        user: None,
+        mode: Mode::Recycle,
+        tickable: true,
+        needs_admin: false,
+        stop_service: None,
+        selected: false,
+        deleted: None,
+        match_info: String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn done(v: Verdict) -> AiState {
+        AiState::Done { verdict: v, reason: String::new(), cached: false, lang: "en".into() }
+    }
+
+    /// P1-4: only confirmed "delete" verdicts are recommended; the Recycle Bin is never bulk-ticked.
+    #[test]
+    fn recommended_needs_confirmation() {
+        let lean = test_candidate(r"C:\x", Kind::Leftover, false, Verdict::Delete);
+        assert_eq!(lean.verdict().0, Verdict::Delete); // still shown as the rule's lean
+        assert!(!lean.recommended() && !lean.bulk_tick(), "unconfirmed lean must not be recommended");
+        let mut agreed = lean.clone();
+        agreed.ai = done(Verdict::Delete);
+        assert!(agreed.recommended() && agreed.bulk_tick());
+        let mut disagreed = lean.clone();
+        disagreed.ai = done(Verdict::Keep);
+        assert!(!disagreed.recommended());
+        let mut user = lean.clone();
+        user.user = Some(Verdict::Delete);
+        assert!(user.recommended());
+        let mut user_keep = agreed.clone();
+        user_keep.user = Some(Verdict::Keep);
+        assert!(!user_keep.recommended());
+        let sure_rule = test_candidate(r"C:\y", Kind::Cache, true, Verdict::Delete);
+        assert!(sure_rule.recommended() && sure_rule.bulk_tick());
+        let mut gone = sure_rule.clone();
+        gone.deleted = Some("done".into());
+        assert!(!gone.recommended());
+        let mut not_tickable = sure_rule.clone();
+        not_tickable.tickable = false;
+        assert!(!not_tickable.bulk_tick());
+        let mut bin = test_candidate("::recycle-bin", Kind::RecycleBin, true, Verdict::Delete);
+        bin.mode = Mode::EmptyRecycleBin;
+        bin.targets.clear();
+        assert!(bin.recommended(), "still a recommended verdict");
+        assert!(!bin.bulk_tick(), "emptying the Recycle Bin is only ticked by hand");
+    }
+
+    /// P1-3: only the standard Temp folders are trusted (compared on disk).
+    #[test]
+    fn temp_must_be_standard() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-temp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let local = base.join("Local");
+        std::fs::create_dir_all(local.join("Temp")).unwrap();
+        std::fs::create_dir_all(base.join("Elsewhere")).unwrap();
+        let l = local.to_string_lossy().to_string();
+        assert!(temp_is_standard(&format!(r"{l}\Temp"), &l));
+        assert!(temp_is_standard(&format!(r"{l}\TEMP\"), &l), "case and trailing slash");
+        assert!(temp_is_standard(r"C:\Windows\Temp", &l));
+        assert!(!temp_is_standard(&base.join("Elsewhere").to_string_lossy(), &l));
+        assert!(!temp_is_standard(&l, &l), "LOCALAPPDATA itself is not Temp");
+        assert!(!temp_is_standard(r"C:\Users", &l));
+        assert!(!temp_is_standard(&format!(r"{l}\Missing"), &l));
+        // TEMP is often an 8.3 short path (C:\Users\JOHNSM~1\...): it still matches.
+        let long = format!(r"{l}\Temp");
+        let out = std::process::Command::new("cmd").arg("/c").arg(format!("for %I in ({long}) do @echo %~sI")).output().unwrap();
+        let short = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if !long.contains(' ') && !short.is_empty() && !short.eq_ignore_ascii_case(&long) {
+            assert!(temp_is_standard(&short, &l), "{short}");
+        }
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }

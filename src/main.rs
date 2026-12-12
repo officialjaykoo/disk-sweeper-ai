@@ -58,6 +58,15 @@ fn main() {
         smoke(&args);
         return;
     }
+    // Unknown GUI options (a typo of --dry-run, say): stop with a message, open nothing.
+    if let Err(why) = util::check_gui_args(&args) {
+        match lang_arg.as_deref() {
+            Some(l @ ("ko" | "en")) => settings::apply_lang(l),
+            _ => settings::apply_lang(settings::Settings::load().effective_lang()),
+        }
+        util::message_box(APP_NAME, &tr!("args.bad", why = why));
+        std::process::exit(cli::USAGE);
+    }
     // One window at a time: a second launch raises the running one instead.
     if !instance::acquire(&args) {
         return;

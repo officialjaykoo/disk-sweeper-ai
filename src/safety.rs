@@ -1,5 +1,8 @@
 //! Hard safety rules. Everything that lists or deletes goes through here.
+use std::os::windows::fs::MetadataExt;
+use std::path::Path;
 use std::sync::OnceLock;
+use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT};
 
 /// Never listed in the tree (component-prefix match, lowercase).
 /// C:\Windows is excluded entirely; only the tier (a) paths below are measured separately.
@@ -55,8 +58,117 @@ const NEVER_DELETE_EXACT_UNDER_PROFILE: &[&str] = &[
 ];
 const NEVER_DELETE_EXACT: &[&str] = &[r"c:\programdata", r"c:\programdata\microsoft", r"c:\users"];
 
+/// Where browsers keep profiles (cookies, passwords, history), relative to a user profile.
+/// These folders and every folder that contains them are never deleted.
+const BROWSER_DATA_UNDER_PROFILE: &[&str] = &[
+    r"appdata\local\google\chrome\user data",
+    r"appdata\local\google\chrome beta\user data",
+    r"appdata\local\google\chrome dev\user data",
+    r"appdata\local\google\chrome sxs\user data",
+    r"appdata\local\microsoft\edge\user data",
+    r"appdata\local\microsoft\edge beta\user data",
+    r"appdata\local\microsoft\edge dev\user data",
+    r"appdata\local\microsoft\edge sxs\user data",
+    r"appdata\local\bravesoftware\brave-browser\user data",
+    r"appdata\local\bravesoftware\brave-browser-beta\user data",
+    r"appdata\local\bravesoftware\brave-browser-nightly\user data",
+    r"appdata\local\vivaldi\user data",
+    r"appdata\local\chromium\user data",
+    r"appdata\local\yandex\yandexbrowser\user data",
+    r"appdata\roaming\opera software",
+    r"appdata\roaming\mozilla",
+    r"appdata\roaming\thunderbird",
+    r"appdata\roaming\librewolf",
+    r"appdata\roaming\waterfox",
+    r"appdata\roaming\zen",
+    r"appdata\roaming\floorp",
+];
+
+/// True if `path` is a known browser data folder or a folder that contains one
+/// (e.g. `AppData\Local\Google`, `AppData\Roaming\Mozilla`), for any user.
+pub fn is_browser_data_ancestor(path: &str) -> bool {
+    let p = norm(path);
+    let comps: Vec<&str> = p.split('\\').collect();
+    if comps.len() < 4 || comps[0] != "c:" || comps[1] != "users" {
+        return false;
+    }
+    let rest = comps[3..].join("\\");
+    BROWSER_DATA_UNDER_PROFILE.iter().any(|r| under(r, &rest))
+}
+
+/// The Temp folders themselves (emptied as a whole): test browsers (Selenium, Playwright) leave
+/// throwaway profiles in them, which are not the user's browser data. Folders inside Temp
+/// get the full check.
+fn is_temp_folder(p: &str) -> bool {
+    let comps: Vec<&str> = p.split('\\').collect();
+    p == r"c:\windows\temp" || (comps.len() == 6 && comps[1] == "users" && comps[3..6].join("\\") == r"appdata\local\temp")
+}
+
+/// File names that only exist inside a browser (or mail) profile.
+const BROWSER_PROFILE_FILES: &[&str] = &["login data", "profiles.ini", "cookies.sqlite", "logins.json", "key4.db", "places.sqlite"];
+
+/// True if a folder with these entries is (part of) a browser profile.
+/// `Local State` counts only directly inside a folder named `User Data` (Chromium browsers).
+pub fn is_browser_profile_dir(dir_name: &str, entries: &[String]) -> bool {
+    entries.iter().any(|e| {
+        let e = e.to_lowercase();
+        BROWSER_PROFILE_FILES.contains(&e.as_str()) || (e == "local state" && dir_name.eq_ignore_ascii_case("user data"))
+    })
+}
+
+/// How deep `browser_profile_inside` looks (Google\Chrome\User Data\Default\Login Data = 4).
+const BROWSER_SCAN_DEPTH: usize = 5;
+const BROWSER_SCAN_MAX_DIRS: usize = 20_000;
+
+/// On disk: the first browser profile folder inside `path` (never following links), if any.
+/// Looks BROWSER_SCAN_DEPTH levels down and at most BROWSER_SCAN_MAX_DIRS folders (the known
+/// browser folders are refused by name in `can_delete` regardless).
+pub fn browser_profile_inside(path: &Path) -> Option<String> {
+    let mut stack = vec![(path.to_path_buf(), 0usize)];
+    let mut seen = 0usize;
+    while let Some((d, depth)) = stack.pop() {
+        seen += 1;
+        if seen > BROWSER_SCAN_MAX_DIRS {
+            return None;
+        }
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let mut names = Vec::new();
+        for e in rd.flatten() {
+            // DirEntry metadata comes from the directory listing and never follows links.
+            let Ok(md) = e.metadata() else { continue };
+            let a = md.file_attributes();
+            if a & FILE_ATTRIBUTE_DIRECTORY != 0 && a & FILE_ATTRIBUTE_REPARSE_POINT == 0 && depth < BROWSER_SCAN_DEPTH {
+                stack.push((e.path(), depth + 1));
+            }
+            names.push(e.file_name().to_string_lossy().to_string());
+        }
+        let name = d.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if is_browser_profile_dir(&name, &names) {
+            let s = d.to_string_lossy();
+            return Some(s.strip_prefix(r"\\?\").unwrap_or(&s).to_string());
+        }
+    }
+    None
+}
+
+/// The first path component (from `C:\x` down to `path` itself) that is a junction,
+/// symbolic link or other reparse point. Stops at the first component that does not exist.
+pub fn link_in_path(path: &str) -> Option<String> {
+    let p = norm(path);
+    let comps: Vec<&str> = p.split('\\').collect();
+    for i in 2..=comps.len() {
+        let prefix = comps[..i].join("\\");
+        match std::fs::symlink_metadata(crate::util::verbatim(&prefix)) {
+            Ok(md) if md.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 => return Some(prefix),
+            Ok(_) => {}
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
 pub struct Safety {
-    /// Extra protected paths (known folders from the registry), lowercase.
+    /// Extra protected paths (known folders from the registry, this app's own folders), lowercase.
     extra: Vec<String>,
 }
 
@@ -123,6 +235,7 @@ impl Safety {
                 }
             }
         }
+        extra.extend(own_paths(std::env::current_exe().ok().as_deref(), &crate::util::data_dir()));
         Safety { extra }
     }
 
@@ -204,8 +317,75 @@ impl Safety {
         if is_browser_profile_root(&p) {
             return Err("browser profile (cookies, passwords, history)".into());
         }
+        if is_browser_data_ancestor(&p) {
+            return Err("contains browser profiles (cookies, passwords, history)".into());
+        }
         Ok(())
     }
+
+    /// Second gate, on the real disk, right before deleting: no junction / symbolic link anywhere
+    /// in the path (or the target itself), the resolved final path passes `can_delete` again, and
+    /// no browser profile is inside it. A target that does not exist passes (nothing to delete).
+    pub fn check_on_disk(&self, path: &str, keep_root: bool) -> Result<(), String> {
+        if let Some(l) = link_in_path(path) {
+            return Err(format!("path goes through a junction or link: {l}"));
+        }
+        let vp = crate::util::verbatim(path);
+        let real = match std::fs::canonicalize(&vp) {
+            Ok(r) => r,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(format!("cannot resolve the real path: {e}")),
+        };
+        let rs = real.to_string_lossy().to_string();
+        if let Err(why) = self.can_delete(&rs, keep_root) {
+            return Err(format!("real path {}: {why}", rs.strip_prefix(r"\\?\").unwrap_or(&rs)));
+        }
+        if let Some(l) = link_in_path(&rs) {
+            return Err(format!("path goes through a junction or link: {l}"));
+        }
+        if !is_temp_folder(&norm(&rs)) {
+            if let Some(b) = browser_profile_inside(&real) {
+                return Err(format!("contains a browser profile (cookies, passwords, history): {b}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// This app's own files: the exe folder and the data folder (logs, cache, settings).
+/// A shared folder (Downloads, Temp, a profile container...) is not protected as a whole;
+/// then only the exe itself and the app's own subfolders are.
+fn own_paths(exe: Option<&Path>, data: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    let add_dir = |dir: &str, out: &mut Vec<String>| {
+        let d = norm(dir);
+        let comps: Vec<&str> = d.split('\\').collect();
+        let shared = comps.len() < 3
+            || NEVER_DELETE_EXACT.contains(&d.as_str())
+            || (comps[1] == "users"
+                && (comps.len() <= 3 || {
+                    let rest = comps[3..].join("\\");
+                    NEVER_DELETE_EXACT_UNDER_PROFILE.contains(&rest.as_str()) || USER_FOLDERS.contains(&rest.as_str())
+                }));
+        if shared {
+            for sub in ["data", "cache", "logs"] {
+                out.push(norm(&format!(r"{d}\{sub}")));
+            }
+        } else {
+            out.push(d);
+        }
+    };
+    if let Some(exe) = exe {
+        out.push(norm(&exe.to_string_lossy()));
+        if let Some(dir) = exe.parent() {
+            add_dir(&dir.to_string_lossy(), &mut out);
+        }
+    }
+    add_dir(&data.to_string_lossy(), &mut out);
+    out.retain(|p| p.starts_with(r"c:\") && p.len() > 3);
+    out.sort();
+    out.dedup();
+    out
 }
 
 pub fn expand_env(s: &str) -> String {
@@ -280,5 +460,130 @@ mod tests {
         assert!(s.can_delete(r"C:\Windows\WinSxS", true).is_err());
         assert!(s.can_delete(r"C:\ProgramData\Microsoft\Windows\WER", true).is_ok());
         assert!(s.can_delete(r"C:\ProgramData\Microsoft\Windows\WER", false).is_err());
+    }
+
+    fn junction(link: &Path, target: &Path) {
+        let out = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
+        assert!(out.status.success(), "mklink failed: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    /// P0-1 (by name): a folder that contains a browser profile is never deletable.
+    #[test]
+    fn browser_parent_folders_refused() {
+        let s = safety();
+        for p in [
+            r"C:\Users\Bob\AppData\Local\Google",
+            r"C:\Users\Bob\AppData\Local\Google\Chrome",
+            r"C:\Users\Bob\AppData\Local\Microsoft\Edge",
+            r"C:\Users\Bob\AppData\Local\BraveSoftware",
+            r"C:\Users\Bob\AppData\Local\BraveSoftware\Brave-Browser",
+            r"C:\Users\Bob\AppData\Local\Vivaldi",
+            r"C:\Users\Bob\AppData\Roaming\Mozilla",
+            r"C:\Users\Bob\AppData\Roaming\Opera Software",
+            r"C:\Users\Bob\AppData\Roaming\Thunderbird",
+        ] {
+            assert!(s.can_delete(p, false).is_err(), "{p}");
+            assert!(s.can_delete(p, true).is_err(), "{p} (contents)");
+            assert!(is_browser_data_ancestor(p), "{p}");
+        }
+        // Caches inside profiles and other products of the same vendor stay deletable.
+        assert!(s.can_delete(r"C:\Users\Bob\AppData\Local\Google\Chrome\User Data\Default\Cache", true).is_ok());
+        assert!(s.can_delete(r"C:\Users\Bob\AppData\Local\Google\AndroidStudio2024.1", false).is_ok());
+        assert!(s.can_delete(r"C:\Users\Bob\AppData\Local\Mozilla\Firefox\Profiles\x.default\cache2", true).is_ok());
+    }
+
+    /// P0-1 (on disk): an unknown folder holding a browser profile, directly or through a
+    /// junction, is refused right before deleting.
+    #[test]
+    fn browser_profile_on_disk_refused() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-bp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        // Chromium-style: Vendor\Browser\User Data\{Local State, Default\Login Data}
+        let ud = base.join("Vendor").join("Browser").join("User Data");
+        std::fs::create_dir_all(ud.join("Default")).unwrap();
+        std::fs::write(ud.join("Local State"), b"{}").unwrap();
+        std::fs::write(ud.join("Default").join("Login Data"), b"secret").unwrap();
+        // Firefox-style: Fox\Profiles\abc.default\cookies.sqlite
+        let ff = base.join("Fox").join("Profiles").join("abc.default");
+        std::fs::create_dir_all(&ff).unwrap();
+        std::fs::write(ff.join("cookies.sqlite"), b"secret").unwrap();
+        // A plain leftover folder, and one whose only content is a junction to the profile.
+        std::fs::create_dir_all(base.join("Plain").join("sub")).unwrap();
+        std::fs::write(base.join("Plain").join("sub").join("a.bin"), b"x").unwrap();
+        std::fs::create_dir_all(base.join("Holder")).unwrap();
+        junction(&base.join("Holder").join("profile"), &base.join("Vendor"));
+        junction(&base.join("VendorLink"), &base.join("Vendor"));
+
+        let s = safety();
+        let p = |x: &Path| x.to_string_lossy().to_string();
+        for (path, keep) in [(base.join("Vendor"), false), (base.join("Vendor"), true), (base.join("Vendor").join("Browser"), false), (base.join("Fox"), false)] {
+            assert!(s.can_delete(&p(&path), keep).is_ok(), "lexically fine: {}", path.display());
+            let e = s.check_on_disk(&p(&path), keep);
+            assert!(e.is_err(), "not refused: {}", path.display());
+        }
+        assert!(s.can_delete(&p(&ud), true).is_err(), "User Data itself, by name");
+        assert!(s.check_on_disk(&p(&base.join("VendorLink")), false).unwrap_err().contains("junction"));
+        assert!(s.check_on_disk(&p(&base.join("VendorLink").join("Browser")), false).is_err());
+        assert!(s.check_on_disk(&p(&base.join("Plain")), false).is_ok());
+        // The junction inside Holder is not followed (and remove_tree removes only the link).
+        assert!(s.check_on_disk(&p(&base.join("Holder")), false).is_ok());
+        assert!(browser_profile_inside(&base.join("Holder")).is_none());
+        assert!(browser_profile_inside(&base.join("Vendor")).is_some());
+        // Only the Temp folders themselves skip the on-disk profile search (test-browser profiles).
+        assert!(is_temp_folder(r"c:\users\bob\appdata\local\temp") && is_temp_folder(r"c:\windows\temp"));
+        assert!(!is_temp_folder(&norm(&p(&base))), "folders inside Temp get the full check");
+        assert!(ud.join("Default").join("Login Data").exists());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// P0-2: junctions anywhere in the path, and the real (final) path, are checked on disk.
+    #[test]
+    fn junctions_and_real_path_checked() {
+        let base = std::env::temp_dir().join(format!("disk-sweeper-test-jn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("real").join("victim")).unwrap();
+        junction(&base.join("mid"), &base.join("real"));
+        let s = safety();
+        let p = |x: &Path| x.to_string_lossy().to_string();
+        assert!(s.check_on_disk(&p(&base.join("real").join("victim")), false).is_ok());
+        assert!(link_in_path(&p(&base.join("real").join("victim"))).is_none());
+        // Through an intermediate junction, and the junction itself.
+        let via = base.join("mid").join("victim");
+        assert_eq!(link_in_path(&p(&via)).map(|l| l.to_lowercase()), Some(norm(&p(&base.join("mid")))));
+        assert!(s.check_on_disk(&p(&via), false).is_err());
+        assert!(s.check_on_disk(&p(&via), true).is_err());
+        assert!(s.check_on_disk(&p(&base.join("mid")), true).is_err());
+        // Not existing: nothing to delete, passes.
+        assert!(s.check_on_disk(&p(&base.join("nope").join("x")), false).is_ok());
+        // An 8.3 short name hides a protected folder from the path rules; the real path does not.
+        if std::fs::canonicalize(r"C:\PROGRA~1").is_ok_and(|r| norm(&r.to_string_lossy()) == r"c:\program files") {
+            assert!(s.can_delete(r"C:\PROGRA~1\Common Files", false).is_ok(), "lexical check cannot see it");
+            assert!(s.check_on_disk(r"C:\PROGRA~1\Common Files", false).unwrap_err().contains("real path"));
+        }
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// P1-7: the app's own exe and data folders are protected wherever they are.
+    #[test]
+    fn own_folders_protected() {
+        let own = own_paths(Some(Path::new(r"C:\Tools\DiskSweeper\disk-sweeper-ai.exe")), Path::new(r"C:\Tools\DiskSweeper"));
+        assert_eq!(own, vec![r"c:\tools\disksweeper".to_string(), r"c:\tools\disksweeper\disk-sweeper-ai.exe".to_string()]);
+        let s = Safety { extra: own };
+        assert!(s.is_excluded(r"C:\Tools\DiskSweeper\logs"));
+        assert!(s.can_delete(r"C:\Tools\DiskSweeper", false).is_err());
+        assert!(s.can_delete(r"C:\Tools\DiskSweeper\cache", true).is_err());
+        assert!(s.can_delete(r"C:\Tools", false).is_err(), "contains the app");
+        assert!(s.can_delete(r"C:\Tools\Other", false).is_ok());
+        // Run from Downloads: Downloads itself is not hidden, only the exe and the app's folders.
+        let own = own_paths(Some(Path::new(r"C:\Users\Bob\Downloads\disk-sweeper-ai.exe")), Path::new(r"C:\Users\Bob\Downloads"));
+        assert!(!own.contains(&r"c:\users\bob\downloads".to_string()));
+        let s = Safety { extra: own };
+        assert!(s.can_delete(r"C:\Users\Bob\Downloads\disk-sweeper-ai.exe", false).is_err());
+        assert!(s.can_delete(r"C:\Users\Bob\Downloads\logs", false).is_err());
+        assert!(s.can_delete(r"C:\Users\Bob\Downloads\old-setup.exe", false).is_ok());
+        // The real gate protects the folder of the running exe (this test binary).
+        let exe = std::env::current_exe().unwrap();
+        assert!(safety().can_delete(&exe.parent().unwrap().to_string_lossy(), false).is_err());
+        assert!(safety().is_excluded(&exe.to_string_lossy()));
     }
 }

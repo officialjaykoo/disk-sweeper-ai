@@ -31,7 +31,8 @@ around that, and do not delete any of these paths with other tools (`rm`, `Remov
   `.ssh`/`.aws`/`.gnupg` and other secret folders, browser profiles, cookies, passwords,
   history. The engine never offers these, and refuses them again before deleting.
 - Registry cleaning. API keys.
-- Editing `data\reference.json`, `data\excluded.json` or `cache\ai-cache.json` by hand.
+- Editing `data\reference.json`, `data\excluded.json`, `cache\ai-cache.json` or
+  `cache\cli-last-scan.json` by hand.
 
 ## Running it
 
@@ -60,6 +61,10 @@ disk-sweeper-ai exclude --remove a,b,...   # show them again (id or path)
 - `scan` without `--json` prints a short text list with ids.
 - `delete` scans again first, so ids must come from a recent `scan`. An id that no longer
   matches anything is refused (`unknown_id`).
+- `scan` remembers what it printed (`cache\cli-last-scan.json`, 24 hours). `delete` refuses an
+  id that no recent scan showed (`not_scanned`), or whose folders changed or whose size grew by
+  more than 10% (and 1 MB) since then (`changed`). Then run `scan` again and show the user the
+  new list; never retry with other ids.
 - A delete that succeeds is remembered like in the GUI: that path is recommended next time.
 
 ### Exit codes
@@ -81,7 +86,8 @@ disk-sweeper-ai exclude --remove a,b,...   # show them again (id or path)
   "scan_mode": "walk",            // or "mft"
   "scan_note": "…",               // why MFT was not used, or null
   "disk": { "drive": "C:", "total_bytes": 0, "free_bytes": 0, "used_bytes": 0, "used_pct": 90.8 },
-  "recommended_bytes": 0,         // sum of the stages below
+  "recommended_bytes": 0,         // sum of the stages below. Recommended = verdict delete decided by
+                                  // user, rule or rule+ai; rule_unconfirmed is never recommended
   "stages": [ { "stage": 0, "title": "…", "items": 10, "listed_bytes": 0,
                 "recommended_bytes": 0, "needs_admin_bytes": 0 } ],
   "items": [ {
@@ -135,10 +141,13 @@ Recycle Bin from the CLI.
 }
 ```
 
-Refusal reasons: `unknown_id`, `info_only` (view-only big files), `excluded` (hidden with
-"don't show again"), `windows_tier` (C:\Windows items: GUI as administrator only),
-`permanent_only` (emptying the Recycle Bin), `needs_admin`. A path that fails the safety
-check is refused with the check's message.
+Refusal reasons: `unknown_id`, `not_scanned`, `changed` (both with a `detail` text), `info_only`
+(view-only big files), `excluded` (hidden with "don't show again"), `windows_tier` (C:\Windows
+items: GUI as administrator only), `permanent_only` (emptying the Recycle Bin), `needs_admin`.
+A path that fails the safety check is refused with the check's message. Right before deleting,
+the engine checks each target on disk too: a junction or symbolic link anywhere in the path
+(including the target itself), a real (final) path that fails the rules, or a browser profile
+inside the folder refuses the item. If the delete log cannot be written, every item is refused.
 
 Items too large for the Recycle Bin make Windows ask before deleting them permanently.
 Let the user answer that dialog. Do not answer it yourself.
@@ -155,6 +164,8 @@ Let the user answer that dialog. Do not answer it yourself.
 - `cargo test --release`. Every UI string must be in `locales/app.yml` in both `en` and
   `ko` (a test checks this).
 - While testing, never delete real files. Use `--dry-run`, or throwaway folders you made.
+- The GUI refuses unknown options and bad values (a message box, no window, exit code 1), so a
+  `--dry-run` typo never opens a real window. Do not launch the GUI with a guessed option.
   `DISK_SWEEPER_LOG_DIR` redirects logs. `DISK_SWEEPER_INSTANCE=<tag>` gives a test window its own
   single-instance lock, so it can run beside the user's open window. GUI flags for screenshots:
   `--dry-run --no-admin-prompt --lang ko|en --theme dark|light`.

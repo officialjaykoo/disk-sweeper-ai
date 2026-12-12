@@ -350,6 +350,8 @@ pub struct App {
     filter: String,
 
     ai_rx: Option<Receiver<AiMsg>>,
+    /// Keys of the candidates sent to the AI; an AI result id indexes this list.
+    ai_keys: Vec<String>,
 
     confirm: bool,
     running_warn: Vec<String>,
@@ -391,6 +393,34 @@ fn setup_fonts(ctx: &egui::Context) {
     // Phosphor icons (bundled with egui-phosphor; not a system font).
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
     ctx.set_fonts(fonts);
+}
+
+/// The candidate with this key (keys, not list positions, link results to candidates).
+fn find_cand<'a>(cands: &'a mut [Candidate], key: &str) -> Option<&'a mut Candidate> {
+    cands.iter_mut().find(|c| c.key == key)
+}
+
+/// An AI answer goes to the candidate whose key was sent as job `id` (if it is still listed).
+fn apply_ai_result(cands: &mut [Candidate], keys: &[String], id: usize, state: AiState) {
+    if let Some(c) = keys.get(id).and_then(|k| find_cand(cands, k)) {
+        c.ai = state;
+    }
+}
+
+/// Show one delete result on its card. Returns (key, owner) to remember as J's "delete".
+fn apply_outcome(cands: &mut [Candidate], o: &delete::DelOutcome) -> Option<(String, String)> {
+    let c = find_cand(cands, &o.key)?;
+    c.selected = false;
+    if !o.cancelled {
+        let moved = if o.mode == DelMode::Recycle { tr!("res.moved") } else { tr!("res.freed") };
+        c.deleted = Some(match (&o.refused, o.complete) {
+            (Some(r), _) => tr!("res.refused", why = r),
+            (None, true) => tr!("res.done", what = moved, size = fmt_size(o.stats.freed)),
+            (None, false) => tr!("res.partial", what = moved, size = fmt_size(o.stats.freed), n = o.stats.failures.len()),
+        });
+    }
+    // J's confirmed delete is remembered (wins over rules and AI next time).
+    (o.refused.is_none() && o.stats.freed > 0 && c.mode != DelMode::EmptyRecycleBin).then(|| (c.key.clone(), c.owner.clone()))
 }
 
 fn gb(b: u64) -> String {
@@ -454,6 +484,7 @@ impl App {
             hidden: 0,
             filter: String::new(),
             ai_rx: None,
+            ai_keys: Vec::new(),
             confirm: false,
             running_warn: Vec::new(),
             del_rx: None,
@@ -516,6 +547,11 @@ impl App {
     fn log(&mut self, s: String) {
         let t = chrono::Local::now().format("%H:%M:%S");
         self.log.push(format!("[{t}] {s}"));
+    }
+
+    /// A delete may start only when nothing else is changing the candidate list.
+    fn can_start_delete(&self) -> bool {
+        self.del_rx.is_none() && self.ai_rx.is_none() && self.plan_rx.is_none() && self.scan_rx.is_none()
     }
 
     fn busy(&self) -> bool {
@@ -601,7 +637,8 @@ impl App {
                 }
             }
         }
-        if let Some(rx) = &self.plan_rx {
+        // A new plan replaces the list: never while a delete runs or the confirm window is open.
+        if let (Some(rx), false) = (&self.plan_rx, self.del_rx.is_some() || self.confirm) {
             if let Ok(p) = rx.try_recv() {
                 self.plan_rx = None;
                 self.apply_plan(p);
@@ -611,11 +648,7 @@ impl App {
             let mut finished = false;
             while let Ok(m) = rx.try_recv() {
                 match m {
-                    AiMsg::Result { id, state } => {
-                        if let Some(c) = self.cands.get_mut(id) {
-                            c.ai = state;
-                        }
-                    }
+                    AiMsg::Result { id, state } => apply_ai_result(&mut self.cands, &self.ai_keys, id, state),
                     AiMsg::Finished => finished = true,
                 }
             }
@@ -631,23 +664,7 @@ impl App {
             while let Ok(m) = rx.try_recv() {
                 match m {
                     DelMsg::Item(o) => {
-                        let mut record = None;
-                        if let Some(c) = self.cands.get_mut(o.cand) {
-                            c.selected = false;
-                            if !o.cancelled {
-                                let moved = if o.mode == DelMode::Recycle { tr!("res.moved") } else { tr!("res.freed") };
-                                c.deleted = Some(match (&o.refused, o.complete) {
-                                    (Some(r), _) => tr!("res.refused", why = r),
-                                    (None, true) => tr!("res.done", what = moved, size = fmt_size(o.stats.freed)),
-                                    (None, false) => tr!("res.partial", what = moved, size = fmt_size(o.stats.freed), n = o.stats.failures.len()),
-                                });
-                            }
-                            // J's confirmed delete is remembered (wins over rules and AI next time).
-                            if o.refused.is_none() && o.stats.freed > 0 && c.mode != DelMode::EmptyRecycleBin {
-                                record = Some((c.key.clone(), c.owner.clone()));
-                            }
-                        }
-                        if let Some((k, owner)) = record {
+                        if let Some((k, owner)) = apply_outcome(&mut self.cands, &o) {
                             self.reference.lock().unwrap().record(&k, "delete", &owner);
                         }
                         self.del_done.push(o);
@@ -686,7 +703,7 @@ impl App {
                 self.log(format!("{} → {}", o.command_line(), res));
             }
         }
-        if self.plan_dirty && self.plan_rx.is_none() && self.ai_rx.is_none() && self.del_rx.is_none() {
+        if self.plan_dirty && self.plan_rx.is_none() && self.ai_rx.is_none() && self.del_rx.is_none() && !self.confirm {
             if let (Some(s), Some(e)) = (&self.scan, &self.env) {
                 self.plan_dirty = false;
                 let (s, e, r, admin) = (s.clone(), e.clone(), self.reference.clone(), self.admin);
@@ -1092,16 +1109,17 @@ impl App {
                 .on_hover_text(tr!("stage.ask_ai_hover", n = unclear))
                 .clicked()
             {
-                let jobs: Vec<ai::Job> = pending
-                    .iter()
-                    .map(|&i| {
-                        let c = &mut self.cands[i];
-                        if !matches!(c.ai, AiState::Done { .. }) {
-                            c.ai = AiState::Queued;
-                        }
-                        ai::Job::from_candidate(i, c)
-                    })
-                    .collect();
+                // Results are matched back by key, so hiding a card or a new plan cannot misplace them.
+                self.ai_keys.clear();
+                let mut jobs: Vec<ai::Job> = Vec::new();
+                for &i in &pending {
+                    let c = &mut self.cands[i];
+                    if !matches!(c.ai, AiState::Done { .. }) {
+                        c.ai = AiState::Queued;
+                    }
+                    jobs.push(ai::Job::from_candidate(self.ai_keys.len(), c));
+                    self.ai_keys.push(c.key.clone());
+                }
                 let (tx, rx) = channel();
                 let ctx = ui.ctx().clone();
                 ai::spawn(jobs, self.settings.model.clone(), tx, move || ctx.request_repaint());
@@ -1116,7 +1134,7 @@ impl App {
             ui.separator();
             if ui.button(tr!("stage.tick_rec")).on_hover_text(tr!("stage.tick_rec_hover")).clicked() {
                 for c in &mut self.cands {
-                    if c.stage == stage && c.tickable && c.recommended() {
+                    if c.stage == stage && c.bulk_tick() {
                         c.selected = true;
                     }
                 }
@@ -1148,6 +1166,8 @@ impl App {
             (card_text(c).0, c.size, verdict_rank(c.verdict().0), c.category.clone(), c.mtime)
         });
         let admin = self.admin;
+        // While a delete runs the list is frozen: no ticking, hiding or forgetting.
+        let deleting = self.del_rx.is_some();
         let mut unticked: Vec<usize> = Vec::new();
         let mut forget: Vec<usize> = Vec::new();
         let mut hide: Vec<usize> = Vec::new();
@@ -1157,7 +1177,7 @@ impl App {
                 let idx = visible[row];
                 let c = &mut cands[idx];
                 let (v, reason) = c.verdict();
-                let enabled = c.tickable && c.deleted.is_none();
+                let enabled = c.tickable && c.deleted.is_none() && !deleting;
                 let accent = if c.deleted.is_some() { GREY } else { verdict_color(v) };
                 let (inner, card) = card_frame(ui, accent, c.selected);
                 let (name, path) = card_text(c);
@@ -1193,11 +1213,11 @@ impl App {
                             let _ = std::process::Command::new("explorer").arg(&p).spawn();
                             ui.close_menu();
                         }
-                        if ui.button(tr!("menu.hide")).on_hover_text(tr!("menu.hide_hover")).clicked() {
+                        if ui.add_enabled(!deleting, egui::Button::new(tr!("menu.hide"))).on_hover_text(tr!("menu.hide_hover")).clicked() {
                             hide.push(idx);
                             ui.close_menu();
                         }
-                        if c.user.is_some() && ui.button(tr!("menu.forget")).clicked() {
+                        if c.user.is_some() && ui.add_enabled(!deleting, egui::Button::new(tr!("menu.forget"))).clicked() {
                             forget.push(idx);
                             ui.close_menu();
                         }
@@ -1530,7 +1550,7 @@ impl App {
                 ui.label(tr!("bottom.recycle_part", size = fmt_size(recycle)));
             }
             ui.separator();
-            let can = n_sel > 0 && self.del_rx.is_none() && self.ai_rx.is_none() && self.plan_rx.is_none();
+            let can = n_sel > 0 && self.can_start_delete();
             if ui.add_enabled(can, egui::Button::new(RichText::new(tr!("bottom.delete")).color(RED).strong())).clicked() {
                 self.confirm = true;
                 self.check_running();
@@ -1590,6 +1610,7 @@ impl App {
         }
         let sel = self.selected_indices();
         let total: u64 = sel.iter().map(|&i| self.cands[i].size).sum();
+        let can_go = self.can_start_delete() && !sel.is_empty();
         let mut go = false;
         let mut cancel = false;
         let mut recheck = false;
@@ -1646,7 +1667,7 @@ impl App {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new(tr!("confirm.go", items = count_items(sel.len()))).color(RED).strong()).clicked() {
+                    if ui.add_enabled(can_go, egui::Button::new(RichText::new(tr!("confirm.go", items = count_items(sel.len()))).color(RED).strong())).clicked() {
                         go = true;
                     }
                     if ui.button(tr!("common.cancel")).clicked() {
@@ -1660,6 +1681,11 @@ impl App {
         if cancel {
             self.confirm = false;
         }
+        // Checked again at the click: nothing else may be changing the list.
+        if go && !self.can_start_delete() {
+            go = false;
+            self.log(tr!("log.del_blocked"));
+        }
         if go {
             self.confirm = false;
             let items: Vec<DelItem> = sel
@@ -1667,7 +1693,7 @@ impl App {
                 .map(|&i| {
                     let c = &self.cands[i];
                     DelItem {
-                        cand: i,
+                        key: c.key.clone(),
                         stage: c.stage,
                         title: c.title.clone(),
                         targets: c.targets.clone(),
@@ -1951,5 +1977,36 @@ mod tests {
         assert_eq!(run(SortKey::Kind, false), ["나", "b", "가", "a"]);
         // same date 2: largest first
         assert_eq!(run(SortKey::Date, true), ["a", "나", "가", "b"]);
+    }
+
+    /// P1-1: results follow the key, not the list position, after a card is hidden or the list
+    /// is rebuilt in another order while a delete or an AI run is going on.
+    #[test]
+    fn results_follow_keys_not_positions() {
+        let mk = |k: &str| stages::test_candidate(k, Kind::Leftover, true, Verdict::Delete);
+        let mut cands = vec![mk(r"C:\a"), mk(r"C:\b"), mk(r"C:\c")];
+        // Delete started for b (index 1) ...
+        let mut stats = delete::Stats::default();
+        stats.freed = 5;
+        let o = DelOutcome { key: r"C:\b".into(), path: "b".into(), mode: DelMode::Recycle, stats, complete: true, refused: None, cancelled: false };
+        // ... then a hides "a": b moves to index 0, c to index 1.
+        cands.remove(0);
+        let rec = apply_outcome(&mut cands, &o);
+        assert_eq!(rec, Some((r"C:\b".to_string(), "owner".to_string())));
+        assert!(cands[0].key == r"C:\b" && cands[0].deleted.is_some());
+        assert!(cands[1].deleted.is_none(), "result landed on the wrong card");
+        // A card that is gone gets nothing (and nothing is remembered).
+        let gone = DelOutcome { key: r"C:\zzz".into(), ..o.clone() };
+        assert_eq!(apply_outcome(&mut cands, &gone), None);
+
+        // AI: job 0 = c, job 1 = a; the list is then rebuilt as [a, c] (a re-added, new order).
+        let keys = vec![r"C:\c".to_string(), r"C:\a".to_string()];
+        let mut cands = vec![mk(r"C:\a"), mk(r"C:\c")];
+        let done = |v| AiState::Done { verdict: v, reason: String::new(), cached: false, lang: "en".into() };
+        apply_ai_result(&mut cands, &keys, 0, done(Verdict::Keep));
+        apply_ai_result(&mut cands, &keys, 1, done(Verdict::Delete));
+        apply_ai_result(&mut cands, &keys, 7, done(Verdict::Hold)); // unknown id: ignored
+        assert_eq!(cands[0].ai.verdict(), Some(Verdict::Delete)); // a
+        assert_eq!(cands[1].ai.verdict(), Some(Verdict::Keep)); // c
     }
 }

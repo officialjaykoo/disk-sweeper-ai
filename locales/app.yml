@@ -210,6 +210,9 @@ why.recycle_bin:
 why.user_temp:
   en: "Temporary files; files in use are skipped."
   ko: "임시 파일입니다. 사용 중인 파일은 건너뜁니다."
+why.user_temp_unusual:
+  en: "TEMP points to an unusual folder (%{path}), not the standard Temp folder. Check what is in it first."
+  ko: "TEMP가 표준 Temp 폴더가 아닌 다른 폴더(%{path})를 가리킵니다. 먼저 안에 무엇이 있는지 확인하세요."
 why.browser_cache:
   en: "Browser cache only; logins, cookies and history are not touched."
   ko: "브라우저 캐시만 지웁니다. 로그인·쿠키·기록은 건드리지 않습니다."
@@ -396,6 +399,18 @@ del.cancelled:
 del.dry_run:
   en: "dry run: nothing deleted"
   ko: "테스트 실행(dry run): 삭제 안 함"
+del.link_root:
+  en: "the folder is a junction or link: not followed, nothing deleted"
+  ko: "폴더가 정션 또는 링크임: 따라가지 않고 삭제 안 함"
+del.link_left:
+  en: "junction or link: left in place"
+  ko: "정션 또는 링크: 그대로 둠"
+del.log_write_failed:
+  en: "could not write to the log"
+  ko: "로그에 쓸 수 없음"
+del.no_log:
+  en: "no log, so nothing deleted (%{path}: %{why})"
+  ko: "로그를 남길 수 없어 삭제 안 함(%{path}: %{why})"
 
 res.freed:
   en: "freed"
@@ -923,6 +938,12 @@ log.hidden:
 log.restored:
   en: "restored: %{path}"
   ko: "되돌림: %{path}"
+args.bad:
+  en: "Disk Sweeper AI did not start: %{why}.\n\nOptions: --dry-run, --no-admin-prompt, --lang ko|en, --theme dark|light, --tab <name>."
+  ko: "Disk Sweeper AI를 시작하지 않았습니다: %{why}.\n\n옵션: --dry-run, --no-admin-prompt, --lang ko|en, --theme dark|light, --tab <이름>."
+log.del_blocked:
+  en: "Delete not started: the list was still changing (scan, plan or AI). Check it and press Delete again."
+  ko: "삭제를 시작하지 않음: 목록이 아직 바뀌는 중이었습니다(스캔·계획·AI). 확인한 뒤 다시 삭제를 누르세요."
 log.del_started:
   en: "deleting confirmed items: %{n} (%{size})"
   ko: "확인한 %{n}개 항목 삭제 시작 (%{size})"
