@@ -3,7 +3,7 @@ use crate::delete::{self, Ctl, DelItem, DelOutcome};
 use crate::env::{self, EnvInfo};
 use crate::reference::Reference;
 use crate::scan::{self, ScanResult};
-use crate::settings::{self, ExcludeList, Settings, LANGS};
+use crate::settings::{self, ExcludeList, Settings, Sort, SortKey, LANGS};
 use crate::stages::{self, stage_desc, stage_title, Candidate, InfoItem, Kind, Mode as DelMode, Plan, TierB};
 use egui_phosphor::regular as icon;
 use crate::tree::ROOT;
@@ -167,6 +167,37 @@ fn card_line2(ui: &egui::Ui, path: &str, reason: &str, reason_color: Option<Colo
 }
 
 const CARD_H: f32 = 54.0;
+
+/// Verdict order for sorting: delete, hold, keep (info items come after).
+fn verdict_rank(v: Verdict) -> u8 {
+    match v {
+        Verdict::Delete => 0,
+        Verdict::Hold => 1,
+        Verdict::Keep => 2,
+    }
+}
+
+/// Sort a list in place. Ties keep their order, then go largest first.
+fn sort_list<T>(items: &mut [T], sort: Sort, key: impl Fn(&T) -> (String, u64, u8, String, u32)) {
+    use std::cmp::Ordering;
+    items.sort_by(|a, b| {
+        let (na, sa, va, ka, da) = key(a);
+        let (nb, sb, vb, kb, db) = key(b);
+        let o = match sort.key {
+            SortKey::Name => na.to_lowercase().cmp(&nb.to_lowercase()),
+            SortKey::Size => sa.cmp(&sb),
+            SortKey::Verdict => va.cmp(&vb),
+            SortKey::Kind => ka.to_lowercase().cmp(&kb.to_lowercase()),
+            SortKey::Date => da.cmp(&db),
+        };
+        let o = if sort.desc { o.reverse() } else { o };
+        if o == Ordering::Equal {
+            sb.cmp(&sa)
+        } else {
+            o
+        }
+    });
+}
 
 /// Paint the card background and return the inner rect (left accent bar in `accent`).
 fn card_frame(ui: &mut egui::Ui, accent: Color32) -> (egui::Rect, egui::Response) {
@@ -1008,13 +1039,19 @@ impl App {
         ui.separator();
 
         let f = self.filter.to_lowercase();
-        let visible: Vec<usize> = (0..self.cands.len())
+        let mut visible: Vec<usize> = (0..self.cands.len())
             .filter(|&i| {
                 let c = &self.cands[i];
                 c.stage == stage
                     && (f.is_empty() || c.category.to_lowercase().contains(&f) || c.title.to_lowercase().contains(&f) || c.owner.to_lowercase().contains(&f))
             })
             .collect();
+        let sort = self.sort_bar(ui, &format!("stage{stage}"), &[SortKey::Name, SortKey::Size, SortKey::Verdict, SortKey::Kind, SortKey::Date]);
+        let cs = &self.cands;
+        sort_list(&mut visible, sort, |&i| {
+            let c = &cs[i];
+            (card_text(c).0, c.size, verdict_rank(c.verdict().0), c.category.clone(), c.mtime)
+        });
         let admin = self.admin;
         let mut unticked: Vec<usize> = Vec::new();
         let mut forget: Vec<usize> = Vec::new();
@@ -1154,16 +1191,51 @@ impl App {
         }
     }
 
+    /// "Sort: name / size / verdict / kind / date" with an arrow on the active one.
+    /// Returns the sort to use; a click is saved per list in settings.json.
+    fn sort_bar(&mut self, ui: &mut egui::Ui, list: &str, keys: &[SortKey]) -> Sort {
+        let mut sort = self.settings.sort_for(list);
+        let mut changed = false;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("{} {}", icon::SORT_DESCENDING, tr!("sort.label"))).weak());
+            for &k in keys {
+                let label = match k {
+                    SortKey::Name => tr!("sort.name"),
+                    SortKey::Size => tr!("sort.size"),
+                    SortKey::Verdict => tr!("sort.verdict"),
+                    SortKey::Kind => tr!("sort.kind"),
+                    SortKey::Date => tr!("sort.date"),
+                };
+                let active = sort.key == k;
+                let text = if active { format!("{label} {}", if sort.desc { icon::CARET_DOWN } else { icon::CARET_UP }) } else { label };
+                if ui.selectable_label(active, text).clicked() {
+                    sort.click(k);
+                    changed = true;
+                }
+            }
+        });
+        if changed {
+            self.settings.sort.insert(list.to_string(), sort);
+            self.settings.save();
+        }
+        sort
+    }
+
     fn info_tab(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             ui.heading(tr!("nav.info"));
             ui.label(tr!("info.explain"));
         });
+        let sort = self.sort_bar(ui, "info", &[SortKey::Name, SortKey::Size, SortKey::Kind, SortKey::Date]);
         ui.separator();
         let mut hide = None;
         let info = &self.info;
-        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, CARD_H, info.len(), |ui, range| {
-            for i in range {
+        let leaf_of = |p: &str| p.trim_end_matches('\\').rsplit('\\').next().unwrap_or(p).to_string();
+        let mut order: Vec<usize> = (0..info.len()).collect();
+        sort_list(&mut order, sort, |&i| (leaf_of(&info[i].path), info[i].size, 3, info[i].category.clone(), info[i].mtime));
+        egui::ScrollArea::vertical().auto_shrink(false).show_rows(ui, CARD_H, order.len(), |ui, range| {
+            for row in range {
+                let i = order[row];
                 let it = &info[i];
                 let (inner, card) = card_frame(ui, GREY);
                 let leaf = it.path.trim_end_matches('\\').rsplit('\\').next().unwrap_or(&it.path).to_string();
@@ -1722,5 +1794,53 @@ impl eframe::App for App {
         if self.busy() {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sort_clicks_have_two_states() {
+        let mut s = Sort::default();
+        assert_eq!(s, Sort { key: SortKey::Size, desc: true }); // default: largest first
+        s.click(SortKey::Size);
+        assert!(!s.desc);
+        s.click(SortKey::Size);
+        assert!(s.desc); // back to descending, no "unsorted" state
+        s.click(SortKey::Name);
+        assert_eq!(s, Sort { key: SortKey::Name, desc: false }); // A-Z first
+        s.click(SortKey::Date);
+        assert_eq!(s, Sort { key: SortKey::Date, desc: true }); // newest first
+        s.click(SortKey::Verdict);
+        assert_eq!(s, Sort { key: SortKey::Verdict, desc: false }); // delete first
+    }
+
+    #[test]
+    fn sort_order_and_ties() {
+        // (name, size, verdict rank, kind, date)
+        let rows = vec![
+            ("b", 10u64, verdict_rank(Verdict::Hold), "x", 1u32),
+            ("a", 30, verdict_rank(Verdict::Delete), "y", 3),
+            ("나", 20, verdict_rank(Verdict::Delete), "x", 2),
+            ("가", 5, verdict_rank(Verdict::Keep), "x", 2),
+        ];
+        let run = |key, desc| {
+            let mut idx: Vec<usize> = (0..rows.len()).collect();
+            sort_list(&mut idx, Sort { key, desc }, |&i| {
+                let r = rows[i];
+                (r.0.to_string(), r.1, r.2, r.3.to_string(), r.4)
+            });
+            idx.iter().map(|&i| rows[i].0).collect::<Vec<_>>()
+        };
+        assert_eq!(run(SortKey::Size, true), ["a", "나", "b", "가"]);
+        assert_eq!(run(SortKey::Name, false), ["a", "b", "가", "나"]);
+        // delete -> hold -> keep; equal verdicts: largest first
+        assert_eq!(run(SortKey::Verdict, false), ["a", "나", "b", "가"]);
+        // same kind "x": largest first
+        assert_eq!(run(SortKey::Kind, false), ["나", "b", "가", "a"]);
+        // same date 2: largest first
+        assert_eq!(run(SortKey::Date, true), ["a", "나", "가", "b"]);
     }
 }

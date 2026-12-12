@@ -965,3 +965,21 @@ card.owner:
 card.project:
   en: "Project"
   ko: "프로젝트"
+sort.label:
+  en: "Sort:"
+  ko: "정렬:"
+sort.name:
+  en: "Name"
+  ko: "이름"
+sort.size:
+  en: "Size"
+  ko: "크기"
+sort.verdict:
+  en: "Verdict"
+  ko: "판정"
+sort.kind:
+  en: "Category"
+  ko: "분류"
+sort.date:
+  en: "Date"
+  ko: "날짜"

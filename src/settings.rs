@@ -1,7 +1,7 @@
 //! User settings (data\settings.json) and the "don't show again" list (data\excluded.json).
 use crate::safety::norm;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 /// Languages with full translations. Future ones are listed in the README.
@@ -17,6 +17,52 @@ pub struct Settings {
     pub ask_admin: bool,
     #[serde(default = "haiku")]
     pub model: String,
+    /// Last sort of each list: "stage0".."stage3", "info".
+    #[serde(default)]
+    pub sort: HashMap<String, Sort>,
+}
+
+/// What a list is sorted by.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum SortKey {
+    Name,
+    Size,
+    Verdict,
+    Kind,
+    Date,
+}
+
+impl SortKey {
+    /// Direction of the first click: size and date largest/newest first, the others A-Z
+    /// (verdict: delete, hold, keep, info).
+    pub fn first_desc(self) -> bool {
+        matches!(self, SortKey::Size | SortKey::Date)
+    }
+}
+
+/// Two states only (descending / ascending); the default is size, largest first.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Sort {
+    pub key: SortKey,
+    pub desc: bool,
+}
+
+impl Default for Sort {
+    fn default() -> Self {
+        Sort { key: SortKey::Size, desc: true }
+    }
+}
+
+impl Sort {
+    /// A click on `key`: the active key flips direction, another key starts in its own direction.
+    pub fn click(&mut self, key: SortKey) {
+        if self.key == key {
+            self.desc = !self.desc;
+        } else {
+            *self = Sort { key, desc: key.first_desc() };
+        }
+    }
 }
 
 fn yes() -> bool {
@@ -28,7 +74,7 @@ fn haiku() -> String {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { lang: String::new(), ask_admin: true, model: haiku() }
+        Settings { lang: String::new(), ask_admin: true, model: haiku(), sort: HashMap::new() }
     }
 }
 
@@ -50,6 +96,10 @@ impl Settings {
     pub fn save(&self) {
         write_json("settings.json", self);
     }
+    pub fn sort_for(&self, list: &str) -> Sort {
+        self.sort.get(list).copied().unwrap_or_default()
+    }
+
     /// The language actually used: the saved choice, else the Windows UI language.
     pub fn effective_lang(&self) -> &'static str {
         match self.lang.as_str() {
