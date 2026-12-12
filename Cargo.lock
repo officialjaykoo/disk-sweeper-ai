@@ -818,6 +818,7 @@ dependencies = [
  "egui_extras",
  "embed-resource",
  "ntfs-reader",
+ "raw-window-handle",
  "rayon",
  "rust-i18n",
  "serde",

@@ -43,7 +43,7 @@ struct RunSummary {
     total: u64,
 }
 
-/// The logo (assets/icon.png, made from assets/disk-sweeper.png by tools/make_icon.py).
+/// The logo (assets/icon.png, made from assets/disk-sweeper2.png by tools/make_icon.py).
 pub const LOGO_PNG: &[u8] = include_bytes!("../assets/icon.png");
 
 fn load_logo(ctx: &egui::Context) -> Option<egui::TextureHandle> {
@@ -122,9 +122,18 @@ fn verdict_pill(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Response
     resp
 }
 
+/// "" follows Windows; "light" / "dark" force one.
+fn apply_theme(ctx: &egui::Context, theme: &str) {
+    ctx.set_theme(match theme {
+        "dark" => egui::ThemePreference::Dark,
+        "light" => egui::ThemePreference::Light,
+        _ => egui::ThemePreference::System,
+    });
+}
+
 /// "1 item" / "3 items" (en), "3개" (ko).
 fn count_items(n: usize) -> String {
-    if n == 1 { tr!("common.item_one", n = n) } else { tr!("common.items", n = n) }
+    settings::count(n as u64, settings::Noun::Item)
 }
 
 /// Item-kind icon centred in a fixed-width box.
@@ -312,6 +321,8 @@ pub struct App {
     /// Maximize on the first frame: a window created maximized keeps its start size at
     /// 125% display scaling, so the bottom bar ends up behind the taskbar.
     maximized: bool,
+    /// Dark mode last applied to the Windows title bar.
+    title_dark: Option<bool>,
 
     scan_rx: Option<Receiver<ScanResult>>,
     scan_started: Option<Instant>,
@@ -397,12 +408,12 @@ impl App {
             Some(l @ ("ko" | "en")) => settings::apply_lang(l),
             _ => settings::apply_lang(settings.effective_lang()),
         }
-        // `--theme dark|light` for this run; default follows Windows.
-        match arg("--theme").as_deref() {
-            Some("dark") => cc.egui_ctx.set_theme(egui::ThemePreference::Dark),
-            Some("light") => cc.egui_ctx.set_theme(egui::ThemePreference::Light),
-            _ => {}
-        }
+        // Theme: Settings (Windows / light / dark); `--theme dark|light` overrides it for this run.
+        let theme = match arg("--theme").as_deref() {
+            Some(t @ ("dark" | "light")) => t.to_string(),
+            _ => settings.theme.clone(),
+        };
+        apply_theme(&cc.egui_ctx, &theme);
         let admin = crate::util::is_admin();
         let mut app = App {
             ctx: cc.egui_ctx.clone(),
@@ -419,6 +430,7 @@ impl App {
             restart_note: None,
             logo: load_logo(&cc.egui_ctx),
             maximized: false,
+            title_dark: None,
             settings,
             excluded: ExcludeList::load(),
             scan_rx: None,
@@ -781,7 +793,8 @@ impl App {
             if self.admin {
                 ui.label(RichText::new(format!("{} {}", icon::SHIELD_CHECK, tr!("top.admin_yes"))).color(GREEN));
             } else {
-                ui.label(RichText::new(format!("{} {}", icon::SHIELD_WARNING, tr!("top.admin_no"))).color(ORANGE));
+                ui.label(RichText::new(format!("{} {}", icon::SHIELD_WARNING, tr!("top.admin_no"))).color(ORANGE))
+                    .on_hover_text(tr!("top.admin_no_hover"));
                 let ok = !self.restart_blocked();
                 let b = ui.add_enabled(ok, egui::Button::new(tr!("top.restart_admin")));
                 if b.on_disabled_hover_text(tr!("admin.busy")).clicked() {
@@ -944,7 +957,7 @@ impl App {
                 ui.end_row();
             });
             if self.hidden > 0 {
-                ui.label(RichText::new(tr!("start.hidden", n = self.hidden)).weak());
+                ui.label(RichText::new(tr!("start.hidden", items = count_items(self.hidden))).weak());
             }
             ui.add_space(10.0);
             ui.separator();
@@ -1161,7 +1174,7 @@ impl App {
                     c.title,
                     targets.join("\n"),
                     if more > 0 { format!("\n… +{more}") } else { String::new() },
-                    tr!("common.files", n = fmt_count(c.files as u64)),
+                    tr!("common.files", files = settings::count(c.files as u64, settings::Noun::File)),
                     c.mode.label(),
                     date_word,
                     fmt_date(c.mtime),
@@ -1376,6 +1389,18 @@ impl App {
                 }
             });
             ui.label(RichText::new(tr!("set.lang_future")).weak());
+            ui.separator();
+            ui.heading(tr!("set.theme"));
+            ui.horizontal(|ui| {
+                let cur = self.settings.theme.clone();
+                for (code, label) in [("", tr!("set.theme_system")), ("light", tr!("set.theme_light")), ("dark", tr!("set.theme_dark"))] {
+                    if ui.radio(cur == code, label).clicked() && cur != code {
+                        self.settings.theme = code.to_string();
+                        self.settings.save();
+                        apply_theme(ui.ctx(), code);
+                    }
+                }
+            });
             ui.separator();
             ui.heading(tr!("set.startup"));
             if ui.checkbox(&mut self.settings.ask_admin, tr!("set.ask_admin")).changed() {
@@ -1611,7 +1636,7 @@ impl App {
                                 ui.label(tr!("confirm.stage", n = c.stage));
                                 ui.label(verdict_label(c.verdict().0));
                                 ui.label(&c.category);
-                                let extra = if c.targets.len() > 1 { format!("  {}", tr!("confirm.more_paths", n = c.targets.len() - 1)) } else { String::new() };
+                                let extra = if c.targets.len() > 1 { format!("  {}", tr!("confirm.more_paths", paths = settings::count((c.targets.len() - 1) as u64, settings::Noun::Path))) } else { String::new() };
                                 ui.label(format!("{}{extra}", c.title));
                                 ui.end_row();
                             }
@@ -1829,10 +1854,21 @@ impl App {
 }
 
 impl eframe::App for App {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         if !self.maximized {
             self.maximized = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+        }
+        // Keep the Windows title bar in step with the theme (also when Windows switches it).
+        let dark = ctx.style().visuals.dark_mode;
+        if self.title_dark != Some(dark) {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            if let Ok(h) = frame.window_handle() {
+                if let RawWindowHandle::Win32(w) = h.as_raw() {
+                    crate::util::set_dark_title_bar(w.hwnd.get(), dark);
+                    self.title_dark = Some(dark);
+                }
+            }
         }
         self.poll();
         if self.rows_dirty {

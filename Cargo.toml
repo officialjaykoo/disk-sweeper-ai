@@ -6,6 +6,7 @@ description = "Find what is eating C:, clean it up in stages (rules first, AI on
 
 [dependencies]
 eframe = "0.31"
+raw-window-handle = "0.6"
 egui_extras = "0.31"
 rayon = "1"
 winreg = "0.52"
@@ -21,6 +22,7 @@ version = "0.59"
 features = [
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Dwm",
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_UI_Shell",

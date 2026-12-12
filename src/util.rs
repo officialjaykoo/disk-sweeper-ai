@@ -189,3 +189,12 @@ mod tests {
         assert_eq!(quote_arg(r#"say "hi""#), r#""say \"hi\"""#);
     }
 }
+
+/// Dark or light Windows title bar for this window (Windows 10 20H1+ / 11; ignored elsewhere).
+pub fn set_dark_title_bar(hwnd: isize, dark: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
+    let on: i32 = dark as i32;
+    unsafe {
+        DwmSetWindowAttribute(hwnd as _, DWMWA_USE_IMMERSIVE_DARK_MODE as u32, &on as *const i32 as *const _, 4);
+    }
+}

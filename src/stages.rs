@@ -685,7 +685,7 @@ fn stage3(b: &mut B, home: &str) {
         let project = tree.path(tree.node(n).parent);
         let last = tree.node(n).mtime;
         let age = b.now.saturating_sub(last) / DAY;
-        let rule = if age > 30 { sure(Verdict::Delete, tr!("why.build_old", days = age)) } else { sure(Verdict::Hold, tr!("why.build_active", days = age)) };
+        let rule = if age > 30 { sure(Verdict::Delete, tr!("why.build_old", days = crate::settings::count(age as u64, crate::settings::Noun::Day))) } else { sure(Verdict::Hold, tr!("why.build_active", days = crate::settings::count(age as u64, crate::settings::Noun::Day))) };
         let mut c = b.cand(3, Kind::Build, &path, kind, &project, vec![t_all(&path)], rule, Mode::Permanent);
         c.match_info = tr!("info.project", path = project);
         b.push(c, MB);

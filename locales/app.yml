@@ -253,11 +253,11 @@ why.win_memdmp:
   en: "Full memory dump from a past crash."
   ko: "지난 크래시의 전체 메모리 덤프입니다."
 why.build_old:
-  en: "Rebuildable; last built %{days} days ago."
-  ko: "다시 빌드할 수 있습니다. 마지막 빌드는 %{days}일 전입니다."
+  en: "Rebuildable; last built %{days} ago."
+  ko: "다시 빌드할 수 있습니다. 마지막 빌드는 %{days} 전입니다."
 why.build_active:
-  en: "Built %{days} days ago, so the project looks active; deleting means a full rebuild."
-  ko: "%{days}일 전에 빌드한 활성 프로젝트로 보입니다. 지우면 처음부터 다시 빌드해야 합니다."
+  en: "Built %{days} ago, so the project looks active; deleting means a full rebuild."
+  ko: "%{days} 전에 빌드한 활성 프로젝트로 보입니다. 지우면 처음부터 다시 빌드해야 합니다."
 why.pycache:
   en: "Python bytecode cache; recreated automatically."
   ko: "Python 바이트코드 캐시입니다. 자동으로 다시 만들어집니다."
@@ -374,8 +374,8 @@ info.explain:
   ko: "크기가 큰 항목을 보여 주기만 하며 여기서는 지우지 않습니다. 원하면 각 도구로 지우세요. 우클릭하면 메뉴가 있습니다."
 
 filter.older:
-  en: "%{exts} older than %{days} days"
-  ko: "%{exts}, %{days}일 초과"
+  en: "%{exts} older than %{days}"
+  ko: "%{exts}, %{days} 초과"
 
 # ---- delete ----
 del.locked:
@@ -427,8 +427,11 @@ top.admin_yes:
   en: "Administrator: MFT mode and Windows cleanup available"
   ko: "관리자: MFT 모드와 Windows 정리 사용 가능"
 top.admin_no:
-  en: "Not elevated: walk mode; Windows folders need admin"
-  ko: "관리자 아님: walk 모드, Windows 폴더는 관리자 필요"
+  en: "Not elevated"
+  ko: "관리자 아님"
+top.admin_no_hover:
+  en: "Not running as administrator: the scan uses the slower folder walk instead of the MFT, and Windows folder cleanup (Stage 0) stays disabled. Restart as administrator to use both."
+  ko: "관리자 권한이 아닙니다: MFT 대신 느린 폴더 탐색으로 스캔하고, Windows 폴더 정리(Stage 0)는 쓸 수 없습니다. 둘 다 쓰려면 관리자로 다시 시작하세요."
 top.restart_admin:
   en: "Restart as administrator"
   ko: "관리자로 다시 시작"
@@ -451,7 +454,7 @@ top.scanned:
   en: "Scanned in %{secs} s (%{mode})"
   ko: "스캔 %{secs}초 (%{mode})"
 top.listed:
-  en: "• listed %{listed} in %{files} files • not listed (system/protected/unreadable): %{unlisted} • unreadable folders: %{errors}"
+  en: "• listed %{listed} (files: %{files}) • not listed (system/protected/unreadable): %{unlisted} • unreadable folders: %{errors}"
   ko: "• %{files}개 파일 %{listed} 표시 • 표시 안 됨(시스템/보호/읽기 불가): %{unlisted} • 읽을 수 없는 폴더: %{errors}"
 
 tab.start:
@@ -505,8 +508,8 @@ start.needs_admin:
   en: "(+%{size} needs admin)"
   ko: "(+%{size} 관리자 필요)"
 start.hidden:
-  en: "%{n} items hidden by \"Don't show again\" (Settings tab to restore)."
-  ko: "\"다시 표시 안 함\"으로 숨긴 항목 %{n}개(설정 탭에서 되돌리기)."
+  en: "%{items} hidden by \"Don't show again\" (Settings tab to restore)."
+  ko: "\"다시 표시 안 함\"으로 숨긴 항목 %{items}(설정 탭에서 되돌리기)."
 start.tierb_heading:
   en: "Windows: official tools only (Stage 0, tier b)"
   ko: "Windows: 공식 도구만 사용 (Stage 0, tier b)"
@@ -545,8 +548,8 @@ common.contents_only:
   en: "  (contents only)"
   ko: "  (내용만)"
 common.files:
-  en: "%{n} files"
-  ko: "파일 %{n}개"
+  en: "%{files}"
+  ko: "파일 %{files}"
 
 # ---- official tools ----
 official.heading:
@@ -757,8 +760,8 @@ confirm.stage:
   en: "stage %{n}"
   ko: "stage %{n}"
 confirm.more_paths:
-  en: "(+%{n} more paths)"
-  ko: "(+경로 %{n}개)"
+  en: "(+%{paths} more)"
+  ko: "(+경로 %{paths})"
 confirm.go:
   en: "Delete %{items}"
   ko: "%{items} 삭제"
@@ -770,7 +773,7 @@ progress.items:
   en: "Item %{done} of %{total}"
   ko: "%{total}개 중 %{done}개 완료"
 progress.bytes:
-  en: "%{freed} of %{total} • %{files} files"
+  en: "%{freed} of %{total} • files: %{files}"
   ko: "%{total} 중 %{freed} • 파일 %{files}개"
 progress.cancel:
   en: "Cancel"
@@ -814,6 +817,18 @@ set.lang_auto:
 set.lang_future:
   en: "Planned: Chinese, Japanese, Spanish, French, German, Russian, Brazilian Portuguese."
   ko: "추후 지원 예정: 중국어, 일본어, 스페인어, 프랑스어, 독일어, 러시아어, 브라질 포르투갈어."
+set.theme:
+  en: "Theme"
+  ko: "테마"
+set.theme_system:
+  en: "Same as Windows"
+  ko: "Windows 설정 따름"
+set.theme_light:
+  en: "Light"
+  ko: "밝게"
+set.theme_dark:
+  en: "Dark"
+  ko: "어둡게"
 set.startup:
   en: "Startup"
   ko: "시작"
@@ -853,7 +868,7 @@ env.rust_default:
   en: "rustup default toolchain: %{tc}"
   ko: "rustup 기본 툴체인: %{tc}"
 env.summary:
-  en: "%{programs} installed programs (registry), %{appx} Appx packages, %{winget}, %{procs} running processes, %{start} Start-menu entries"
+  en: "installed programs (registry): %{programs} • Appx packages: %{appx} • %{winget} • running processes: %{procs} • Start-menu entries: %{start}"
   ko: "설치된 프로그램 %{programs}개(레지스트리), Appx 패키지 %{appx}개, %{winget}, 실행 중 프로세스 %{procs}개, 시작 메뉴 %{start}개"
 env.reference:
   en: "reference list: %{path}"
@@ -865,7 +880,7 @@ env.winget_running:
   en: "running `winget list`…"
   ko: "`winget list` 실행 중…"
 env.winget_entries:
-  en: "winget: %{n} entries"
+  en: "winget entries: %{n}"
   ko: "winget: %{n}개"
 env.winget_none:
   en: "winget not available"
@@ -876,25 +891,25 @@ tree.scanning:
 
 # ---- log lines ----
 log.reference:
-  en: "reference list: %{n} entries (%{path})"
+  en: "reference list entries: %{n} (%{path})"
   ko: "참조 목록: %{n}개 (%{path})"
 log.scan_started:
   en: "scan started"
   ko: "스캔 시작"
 log.scan_done:
-  en: "scan finished: %{mode} mode, %{secs} s, %{files} files %{note}"
+  en: "scan finished: %{mode} mode, %{secs} s, files: %{files} %{note}"
   ko: "스캔 완료: %{mode} 모드, %{secs}초, 파일 %{files}개 %{note}"
 log.env:
-  en: "environment: %{programs} programs, %{appx} appx packages, %{tools} dev tools"
+  en: "environment: programs %{programs}, appx packages %{appx}, dev tools %{tools}"
   ko: "환경: 프로그램 %{programs}개, appx 패키지 %{appx}개, 개발 도구 %{tools}개"
 log.plan:
   en: "plan built in %{ms} ms — stage items / recommended: %{parts}; hidden: %{hidden}"
   ko: "계획 %{ms}ms — 단계별 항목 / 권장: %{parts}; 숨김: %{hidden}"
 log.ai_started:
-  en: "AI started for %{n} unclear items (stage %{stage})"
+  en: "AI started for unclear items: %{n} (stage %{stage})"
   ko: "애매한 항목 %{n}개 AI 판정 시작 (stage %{stage})"
 log.ai_done:
-  en: "AI finished (%{errors} errors, %{conflicts} disagree with the rules → hold)"
+  en: "AI finished (errors: %{errors}; disagreeing with the rules → hold: %{conflicts})"
   ko: "AI 판정 완료 (오류 %{errors}개, 규칙과 다른 %{conflicts}개 → 보류)"
 log.remember_keep:
   en: "remembered: keep %{path}"
@@ -909,10 +924,10 @@ log.restored:
   en: "restored: %{path}"
   ko: "되돌림: %{path}"
 log.del_started:
-  en: "deleting %{n} confirmed items (%{size})"
+  en: "deleting confirmed items: %{n} (%{size})"
   ko: "확인한 %{n}개 항목 삭제 시작 (%{size})"
 log.del_done:
-  en: "delete run finished: freed %{freed}, moved to Recycle Bin %{recycled}, %{skipped} files skipped; log: %{path}"
+  en: "delete run finished: freed %{freed}, moved to Recycle Bin %{recycled}, files skipped: %{skipped}; log: %{path}"
   ko: "삭제 완료: 확보 %{freed}, 휴지통 이동 %{recycled}, 건너뛴 파일 %{skipped}개; 로그: %{path}"
 log.cancel_requested:
   en: "cancel requested"
@@ -924,7 +939,7 @@ scan.not_admin:
   en: "Not running as administrator: using a parallel folder walk (run as administrator for the faster MFT mode)."
   ko: "관리자 권한이 아니어서 병렬 폴더 탐색을 사용합니다 (관리자로 실행하면 더 빠른 MFT 모드)."
 scan.mft_wrong:
-  en: "The MFT result looked wrong (%{files} files, %{listed} listed); fell back to a folder walk."
+  en: "The MFT result looked wrong (files: %{files}, listed: %{listed}); fell back to a folder walk."
   ko: "MFT 결과가 이상해 보여서(파일 %{files}개, %{listed}) 폴더 탐색으로 전환했습니다."
 scan.mft_failed:
   en: "Reading the MFT failed (%{err}); fell back to a folder walk."
@@ -938,11 +953,29 @@ top.reclaimable:
 top.reclaimable_hover:
   en: "Recommended items in stages 0–3 (final verdict: delete) that you can tick now."
   ko: "0~3단계에서 지금 체크할 수 있는 권장 항목(최종 판정: 삭제)의 합계입니다."
-common.item_one:
+count.item_one:
   en: "%{n} item"
   ko: "%{n}개"
-common.items:
+count.item:
   en: "%{n} items"
+  ko: "%{n}개"
+count.file_one:
+  en: "%{n} file"
+  ko: "%{n}개"
+count.file:
+  en: "%{n} files"
+  ko: "%{n}개"
+count.day_one:
+  en: "%{n} day"
+  ko: "%{n}일"
+count.day:
+  en: "%{n} days"
+  ko: "%{n}일"
+count.path_one:
+  en: "%{n} path"
+  ko: "%{n}개"
+count.path:
+  en: "%{n} paths"
   ko: "%{n}개"
 nav.stage_sub:
   en: "%{size} recommended · %{items}"

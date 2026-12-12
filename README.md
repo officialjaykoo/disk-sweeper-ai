@@ -24,7 +24,7 @@ cargo build --release
 
 결과물: `C:\disk-sweeper\target\release\disk-sweeper.exe` (단일 파일)
 
-- 아이콘: 원본 로고 `assets\disk-sweeper2.png`(이전 로고 `disk-sweeper.png`도 보관) → `python tools/make_icon.py`(Pillow)로 모서리를 투명하게 한
+- 아이콘: 원본 로고 `assets\disk-sweeper2.png` → `python tools/make_icon.py`(Pillow)로 모서리를 투명하게 한
   `assets\icon.ico`(16/24/32/48/64/256)와 `assets\icon.png`를 만듭니다. `build.rs`가 ico를 exe 아이콘으로 넣고,
   png는 창/작업 표시줄 아이콘과 상단 로고로 씁니다. exe 아이콘을 넣으려면 리소스 컴파일러가 필요합니다
   (gnu 툴체인: windres(WinLibs/MinGW), msvc: rc.exe). 없으면 경고만 나오고 아이콘 없이 빌드됩니다.
@@ -44,7 +44,8 @@ cargo build --release
   - `--tab start|stage0|stage1|stage2|stage3|info|tree|env|settings|log` : 해당 탭으로 시작
   - `--no-admin-prompt` : 시작 시 관리자 질문을 건너뜀
   - `--lang ko|en` : 이번 실행만 이 언어로(설정은 바뀌지 않음)
-  - `--theme dark|light` : 이번 실행만 어두운/밝은 테마로
+  - `--theme dark|light` : 이번 실행만 어두운/밝은 테마로(평소 테마는 설정 탭 "테마": Windows 설정 따름 / 밝게 / 어둡게,
+    `data\settings.json`에 저장. 어두운 테마면 창 제목 표시줄도 어둡게 바뀝니다)
   - `--smoke [--walk] [--top N] [--ai N] [--lang ko|en]` : GUI 없이 스캔 → 단계별 회수 가능 용량/상위 항목 출력
     (삭제 없음, 기본 English)
 

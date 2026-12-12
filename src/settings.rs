@@ -20,6 +20,9 @@ pub struct Settings {
     /// Last sort of each list: "stage0".."stage3", "info".
     #[serde(default)]
     pub sort: HashMap<String, Sort>,
+    /// "" = follow Windows, "light" or "dark".
+    #[serde(default)]
+    pub theme: String,
 }
 
 /// What a list is sorted by.
@@ -65,6 +68,33 @@ impl Sort {
     }
 }
 
+/// What a count counts (see [`count`]).
+#[derive(Clone, Copy)]
+pub enum Noun {
+    Item,
+    File,
+    Day,
+    Path,
+}
+
+/// A number with its noun in the UI language: "1 file" / "1,234 files" (en), "1,234개" (ko).
+/// English strings put a count placeholder where a plural noun would follow; the
+/// `english_counts_have_plurals` test checks that no "%{n} files" is left.
+pub fn count(n: u64, noun: Noun) -> String {
+    let n = crate::util::fmt_count(n);
+    let one = n == "1";
+    match (noun, one) {
+        (Noun::Item, true) => tr!("count.item_one", n = n),
+        (Noun::Item, false) => tr!("count.item", n = n),
+        (Noun::File, true) => tr!("count.file_one", n = n),
+        (Noun::File, false) => tr!("count.file", n = n),
+        (Noun::Day, true) => tr!("count.day_one", n = n),
+        (Noun::Day, false) => tr!("count.day", n = n),
+        (Noun::Path, true) => tr!("count.path_one", n = n),
+        (Noun::Path, false) => tr!("count.path", n = n),
+    }
+}
+
 fn yes() -> bool {
     true
 }
@@ -74,7 +104,7 @@ fn haiku() -> String {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { lang: String::new(), ask_admin: true, model: haiku(), sort: HashMap::new() }
+        Settings { lang: String::new(), ask_admin: true, model: haiku(), sort: HashMap::new(), theme: String::new() }
     }
 }
 
@@ -166,6 +196,7 @@ impl ExcludeList {
 
 #[cfg(test)]
 mod tests {
+    use super::{count, Noun};
     use std::collections::{BTreeMap, BTreeSet};
 
     const SOURCES: &[&str] = &[
@@ -233,13 +264,47 @@ mod tests {
         }
     }
 
+    /// English: a count placeholder must not be followed by a plural noun ("%{n} files"
+    /// reads "1 files"). Use `count()` for the number, or a label ("files: %{n}").
+    #[test]
+    fn english_counts_have_plurals() {
+        const VERBS: [&str; 4] = ["is", "was", "has", "needs"];
+        let mut bad = Vec::new();
+        for (k, e) in yml() {
+            let Some(en) = e.get("en") else { continue };
+            if k.starts_with("count.") {
+                continue; // the plural forms themselves
+            }
+            for part in en.split("%{").skip(1) {
+                let Some((_, after)) = part.split_once('}') else { continue };
+                // the bare word right after the number ("files", "more paths"); labels like "(files:" are fine
+                let mut words = after.split_whitespace().map(|w| w.trim_end_matches(['.', ',', ';', ')']));
+                let mut w = words.next().unwrap_or("");
+                if w == "more" {
+                    w = words.next().unwrap_or("");
+                }
+                if !w.chars().all(|c| c.is_ascii_alphabetic()) {
+                    continue;
+                }
+                if after.starts_with(' ') && w.len() >= 3 && w.ends_with('s') && !VERBS.contains(&w) {
+                    bad.push(format!("{k}: …{w}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "count followed by a plural noun: {bad:?}");
+    }
+
     #[test]
     fn switching_language() {
         rust_i18n::set_locale("ko");
         assert_eq!(tr!("verdict.hold"), "보류");
-        assert_eq!(tr!("why.build_old", days = 40), "다시 빌드할 수 있습니다. 마지막 빌드는 40일 전입니다.");
+        assert_eq!(tr!("why.build_old", days = count(40, Noun::Day)), "다시 빌드할 수 있습니다. 마지막 빌드는 40일 전입니다.");
+        assert_eq!(count(1234, Noun::File), "1,234개");
         rust_i18n::set_locale("en");
         assert_eq!(tr!("verdict.hold"), "hold");
         assert!(tr!("why.conflict_ai_delete", ai = "cache").contains("(cache)"));
+        assert_eq!(tr!("why.build_old", days = count(1, Noun::Day)), "Rebuildable; last built 1 day ago.");
+        assert_eq!(count(2, Noun::Path), "2 paths");
+        assert_eq!(count(1, Noun::Item), "1 item");
     }
 }

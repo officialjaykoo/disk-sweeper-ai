@@ -30,7 +30,7 @@ impl Filter {
         match self {
             Filter::All => String::new(),
             Filter::Names(g) => format!(" [{}]", g.join(", ")),
-            Filter::OlderThan { days, exts } => format!(" [{}]", tr!("filter.older", exts = exts.join(" "), days = days)),
+            Filter::OlderThan { days, exts } => format!(" [{}]", tr!("filter.older", exts = exts.join(" "), days = crate::settings::count(*days as u64, crate::settings::Noun::Day))),
         }
     }
 }
