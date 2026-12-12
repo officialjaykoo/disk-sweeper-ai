@@ -89,7 +89,7 @@ fn stage_icon(s: u8) -> &'static str {
     [icon::BROOM, icon::APP_WINDOW, icon::TOOLBOX, icon::CODE][s.min(3) as usize]
 }
 
-/// Small coloured pill (verdict).
+/// Small coloured pill (verdict, DRY RUN).
 fn badge(ui: &mut egui::Ui, text: &str, color: Color32) {
     egui::Frame::new()
         .fill(color.gamma_multiply(0.15))
@@ -97,6 +97,69 @@ fn badge(ui: &mut egui::Ui, text: &str, color: Color32) {
         .corner_radius(9.0)
         .inner_margin(egui::Margin::symmetric(8, 1))
         .show(ui, |ui| ui.label(RichText::new(text).color(color).strong().size(12.5)));
+}
+
+/// Width of the verdict pill and of the size column, so they line up in every card.
+const BADGE_W: f32 = 64.0;
+const SIZE_W: f32 = 86.0;
+const ICON_W: f32 = 30.0;
+/// Checkbox column, the same on every card (Info cards leave it empty).
+const CHECK_W: f32 = 22.0;
+
+/// Verdict pill with a fixed width, text centred.
+fn verdict_pill(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(BADGE_W, 20.0), Sense::hover());
+    let p = ui.painter();
+    // darker (light mode) / lighter (dark mode) text so it reads on the tinted fill
+    let ink = if ui.visuals().dark_mode {
+        color.lerp_to_gamma(Color32::WHITE, 0.35)
+    } else {
+        color.lerp_to_gamma(Color32::BLACK, 0.45)
+    };
+    p.rect(rect, 10.0, color.gamma_multiply(0.22), egui::Stroke::new(1.0_f32, color), egui::StrokeKind::Inside);
+    p.text(rect.center(), Align2::CENTER_CENTER, text, egui::FontId::proportional(13.0), ink);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+    resp
+}
+
+/// "1 item" / "3 items" (en), "3개" (ko).
+fn count_items(n: usize) -> String {
+    if n == 1 { tr!("common.item_one", n = n) } else { tr!("common.items", n = n) }
+}
+
+/// Item-kind icon centred in a fixed-width box.
+fn icon_box(ui: &mut egui::Ui, ic: &str, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ICON_W, ICON_W), Sense::hover());
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, ic, egui::FontId::proportional(22.0), color);
+}
+
+/// Card first line: name (fills the space, truncated), verdict pill, size (right-aligned column).
+fn card_line1(
+    ui: &mut egui::Ui,
+    name: RichText,
+    size: u64,
+    pill: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    ui.horizontal(|ui| {
+        let name_w = (ui.available_width() - BADGE_W - SIZE_W - 2.0 * ui.spacing().item_spacing.x).max(80.0);
+        let r = ui
+            .allocate_ui_with_layout(egui::vec2(name_w, 22.0), Layout::left_to_right(Align::Center), |ui| {
+                let r = ui.add(egui::Label::new(name).truncate().selectable(false).sense(Sense::click()));
+                ui.allocate_space(egui::vec2(ui.available_width(), 0.0)); // keep the column width
+                r
+            })
+            .inner;
+        ui.allocate_ui_with_layout(egui::vec2(BADGE_W, 22.0), Layout::left_to_right(Align::Center), |ui| {
+            pill(ui);
+            ui.allocate_space(egui::vec2(ui.available_width(), 0.0));
+        });
+        ui.allocate_ui_with_layout(egui::vec2(SIZE_W, 22.0), Layout::right_to_left(Align::Center), |ui| {
+            ui.label(RichText::new(fmt_size(size)).size(15.5).strong());
+            ui.allocate_space(egui::vec2(ui.available_width(), 0.0));
+        });
+        r
+    })
+    .inner
 }
 
 /// One sidebar entry: icon, title and an optional second line. Returns true when clicked.
@@ -115,8 +178,8 @@ fn nav_item(ui: &mut egui::Ui, selected: bool, ic: &str, title: &str, sub: Optio
     let p = ui.painter_at(rect);
     p.rect_filled(rect, 6.0, bg);
     let fg = if selected { v.selection.stroke.color } else { v.text_color() };
-    p.text(rect.left_center() + egui::vec2(12.0, 0.0), Align2::LEFT_CENTER, ic, egui::FontId::proportional(20.0), fg);
-    let x = rect.left() + 44.0;
+    p.text(rect.left_center() + egui::vec2(10.0 + ICON_W / 2.0, 0.0), Align2::CENTER_CENTER, ic, egui::FontId::proportional(20.0), fg);
+    let x = rect.left() + 10.0 + ICON_W + 8.0;
     match sub {
         Some(sub) => {
             p.text(egui::pos2(x, rect.top() + 15.0), Align2::LEFT_CENTER, title, egui::FontId::proportional(14.5), fg);
@@ -200,15 +263,23 @@ fn sort_list<T>(items: &mut [T], sort: Sort, key: impl Fn(&T) -> (String, u64, u
 }
 
 /// Paint the card background and return the inner rect (left accent bar in `accent`).
-fn card_frame(ui: &mut egui::Ui, accent: Color32) -> (egui::Rect, egui::Response) {
+fn card_frame(ui: &mut egui::Ui, accent: Color32, ticked: bool) -> (egui::Rect, egui::Response) {
     let (full, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), CARD_H), Sense::click());
     let rect = full.shrink2(egui::vec2(0.0, 2.0)); // small gap between cards
     let v = ui.visuals();
-    let fill = if resp.hovered() { v.widgets.hovered.weak_bg_fill } else { v.faint_bg_color };
+    let fill = if resp.hovered() {
+        v.widgets.hovered.weak_bg_fill
+    } else if ticked {
+        v.selection.bg_fill.gamma_multiply(0.25)
+    } else {
+        v.faint_bg_color
+    };
     ui.painter().rect_filled(rect, 6.0, fill);
     let bar = egui::Rect::from_min_size(rect.min, egui::vec2(4.0, rect.height()));
     ui.painter().rect_filled(bar, egui::CornerRadius { nw: 6, sw: 6, ne: 0, se: 0 }, accent);
-    (rect.shrink2(egui::vec2(10.0, 5.0)), resp)
+    let mut inner = rect.shrink2(egui::vec2(10.0, 5.0));
+    inner.max.x -= 12.0; // keep the size column clear of the floating scrollbar
+    (inner, resp)
 }
 
 fn verdict_label(v: Verdict) -> String {
@@ -319,9 +390,20 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         setup_fonts(&cc.egui_ctx);
         let settings = Settings::load();
-        settings::apply_lang(settings.effective_lang());
-        let admin = crate::util::is_admin();
         let args: Vec<String> = std::env::args().collect();
+        let arg = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
+        // `--lang ko|en` for this run only (not saved); otherwise Settings / Windows language.
+        match arg("--lang").as_deref() {
+            Some(l @ ("ko" | "en")) => settings::apply_lang(l),
+            _ => settings::apply_lang(settings.effective_lang()),
+        }
+        // `--theme dark|light` for this run; default follows Windows.
+        match arg("--theme").as_deref() {
+            Some("dark") => cc.egui_ctx.set_theme(egui::ThemePreference::Dark),
+            Some("light") => cc.egui_ctx.set_theme(egui::ThemePreference::Light),
+            _ => {}
+        }
+        let admin = crate::util::is_admin();
         let mut app = App {
             ctx: cc.egui_ctx.clone(),
             tab: Tab::Start,
@@ -757,7 +839,7 @@ impl App {
             let listed = s.tree.node(ROOT).size;
             ui.horizontal_wrapped(|ui| {
                 let mode = if s.mode == scan::Mode::Mft { tr!("top.mode_mft") } else { tr!("top.mode_walk") };
-                ui.label(RichText::new(tr!("top.scanned", secs = format!("{:.2}", s.elapsed.as_secs_f64()), mode = mode)).small().strong());
+                ui.label(RichText::new(tr!("top.scanned", secs = format!("{:.2}", s.elapsed.as_secs_f64()), mode = mode)).size(12.5).strong());
                 ui.label(
                     RichText::new(tr!(
                         "top.listed",
@@ -766,11 +848,11 @@ impl App {
                         unlisted = fmt_size(used.saturating_sub(listed)),
                         errors = s.errors
                     ))
-                    .small()
+                    .size(12.5)
                     .weak(),
                 );
                 if let Some(n) = &s.note {
-                    ui.label(RichText::new(n).small().weak());
+                    ui.label(RichText::new(n).size(12.5).weak());
                 }
             });
         }
@@ -783,11 +865,11 @@ impl App {
         let stage_sub: Vec<String> = (0..4u8)
             .map(|s| {
                 let (rec, _, n, _) = self.stage_sums(s);
-                tr!("nav.stage_sub", size = gb(rec), n = n)
+                tr!("nav.stage_sub", size = gb(rec), items = count_items(n))
             })
             .collect();
         let info_size: u64 = self.info.iter().map(|i| i.size).sum();
-        let info_sub = tr!("nav.info_sub", n = self.info.len(), size = gb(info_size));
+        let info_sub = tr!("nav.info_sub", items = count_items(self.info.len()), size = gb(info_size));
         let mut go = None;
         if nav_item(ui, self.tab == Tab::Start, icon::HOUSE, &tr!("tab.start"), None) {
             go = Some(Tab::Start);
@@ -877,7 +959,7 @@ impl App {
             ui.add_space(6.0);
             let info_total: u64 = self.info.iter().map(|i| i.size).sum();
             ui.heading(tr!("start.info_heading"));
-            ui.label(tr!("start.info", n = self.info.len(), size = gb(info_total)));
+            ui.label(tr!("start.info", items = count_items(self.info.len()), size = gb(info_total)));
             if ui.button(tr!("start.show_info")).clicked() {
                 go = Some(Tab::Info);
             }
@@ -1064,7 +1146,7 @@ impl App {
                 let (v, reason) = c.verdict();
                 let enabled = c.tickable && c.deleted.is_none();
                 let accent = if c.deleted.is_some() { GREY } else { verdict_color(v) };
-                let (inner, card) = card_frame(ui, accent);
+                let (inner, card) = card_frame(ui, accent, c.selected);
                 let (name, path) = card_text(c);
                 let date_word = if stage == 3 { tr!("card.last_build") } else { tr!("card.modified") };
                 let targets: Vec<String> = c
@@ -1111,46 +1193,40 @@ impl App {
                 ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {
                     ui.horizontal_centered(|ui| {
                         let was = c.selected;
-                        let r = ui.add_enabled(enabled, egui::Checkbox::without_text(&mut c.selected));
+                        let (slot, _) = ui.allocate_exact_size(egui::vec2(CHECK_W, 22.0), Sense::hover());
+                        // child UI that does not move the parent cursor: the slot keeps exactly CHECK_W
+                        let mut slot_ui = ui.new_child(egui::UiBuilder::new().max_rect(slot).layout(Layout::left_to_right(Align::Center)));
+                        let r = slot_ui.add_enabled(enabled, egui::Checkbox::without_text(&mut c.selected));
                         if c.needs_admin && !admin {
                             r.on_disabled_hover_text(tr!("common.needs_admin_restart"));
                         }
                         if was && !c.selected {
                             unticked.push(idx);
                         }
-                        ui.label(RichText::new(kind_icon(c.kind)).size(24.0).color(BLUE));
-                        ui.add_space(4.0);
+                        icon_box(ui, kind_icon(c.kind), BLUE);
                         ui.vertical(|ui| {
-                            ui.horizontal(|ui| {
-                                let name_w = (ui.available_width() - 200.0).max(80.0);
-                                let mut t = RichText::new(&name).size(15.5).strong();
-                                if c.deleted.is_some() {
-                                    t = t.strikethrough().weak();
+                            let mut t = RichText::new(&name).size(15.5).strong();
+                            if c.deleted.is_some() {
+                                t = t.strikethrough().weak();
+                            }
+                            let queued = c.ai == AiState::Queued;
+                            let src = if c.user.is_some() {
+                                tr!("src.user")
+                            } else if c.rule.sure {
+                                tr!("src.rules")
+                            } else if matches!(c.ai, AiState::Done { .. }) {
+                                tr!("src.rules_ai")
+                            } else {
+                                tr!("src.unsure")
+                            };
+                            let r = card_line1(ui, t, c.size, |ui| {
+                                if queued {
+                                    ui.spinner();
+                                } else {
+                                    verdict_pill(ui, &verdict_label(v), verdict_color(v)).on_hover_text(src);
                                 }
-                                let r = ui
-                                    .allocate_ui_with_layout(egui::vec2(name_w, 22.0), Layout::left_to_right(Align::Center), |ui| {
-                                        ui.add(egui::Label::new(t).truncate().selectable(false).sense(Sense::click()))
-                                    })
-                                    .inner;
-                                menu(r.on_hover_text(&hover), c);
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.label(RichText::new(fmt_size(c.size)).size(15.5).strong());
-                                    if c.ai == AiState::Queued {
-                                        ui.spinner();
-                                    } else {
-                                        let src = if c.user.is_some() {
-                                            tr!("src.user")
-                                        } else if c.rule.sure {
-                                            tr!("src.rules")
-                                        } else if matches!(c.ai, AiState::Done { .. }) {
-                                            tr!("src.rules_ai")
-                                        } else {
-                                            tr!("src.unsure")
-                                        };
-                                        ui.scope(|ui| badge(ui, &verdict_label(v), verdict_color(v))).response.on_hover_text(src);
-                                    }
-                                });
                             });
+                            menu(r.on_hover_text(&hover), c);
                             let job = match (&c.deleted, &c.ai) {
                                 (Some(d), _) => card_line2(ui, &path, d, Some(GREEN)),
                                 (None, AiState::Error(e)) => card_line2(ui, &path, &tr!("stage.ai_error", e = e), Some(RED)),
@@ -1237,7 +1313,7 @@ impl App {
             for row in range {
                 let i = order[row];
                 let it = &info[i];
-                let (inner, card) = card_frame(ui, GREY);
+                let (inner, card) = card_frame(ui, GREY, false);
                 let leaf = it.path.trim_end_matches('\\').rsplit('\\').next().unwrap_or(&it.path).to_string();
                 let hover = format!("{}\n{} {}\n\n{}", it.path, tr!("card.modified"), fmt_date(it.mtime), it.note);
                 let menu = |r: egui::Response, hide: &mut Option<usize>| {
@@ -1254,24 +1330,15 @@ impl App {
                 };
                 ui.allocate_new_ui(egui::UiBuilder::new().max_rect(inner), |ui| {
                     ui.horizontal_centered(|ui| {
-                        ui.add_space(22.0);
-                        ui.label(RichText::new(kind_icon(Kind::BigFile)).size(24.0).color(GREY));
-                        ui.add_space(4.0);
+                        // same columns as the stage cards (no checkbox here)
+                        ui.allocate_exact_size(egui::vec2(CHECK_W, 22.0), Sense::hover());
+                        icon_box(ui, kind_icon(Kind::BigFile), GREY);
                         ui.vertical(|ui| {
-                            ui.horizontal(|ui| {
-                                let name_w = (ui.available_width() - 200.0).max(80.0);
-                                let r = ui
-                                    .allocate_ui_with_layout(egui::vec2(name_w, 22.0), Layout::left_to_right(Align::Center), |ui| {
-                                        let t = RichText::new(format!("{leaf} · {}", it.category)).size(15.5).strong();
-                                        ui.add(egui::Label::new(t).truncate().selectable(false).sense(Sense::click()))
-                                    })
-                                    .inner;
-                                menu(r.on_hover_text(&hover), &mut hide);
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.label(RichText::new(fmt_size(it.size)).size(15.5).strong());
-                                    badge(ui, &tr!("verdict.info"), GREY);
-                                });
+                            let t = RichText::new(format!("{leaf} · {}", it.category)).size(15.5).strong();
+                            let r = card_line1(ui, t, it.size, |ui| {
+                                verdict_pill(ui, &tr!("verdict.info"), GREY);
                             });
+                            menu(r.on_hover_text(&hover), &mut hide);
                             let r = ui.add(egui::Label::new(card_line2(ui, &it.path, &it.note, None)).truncate().selectable(false).sense(Sense::click()));
                             menu(r.on_hover_text(&hover), &mut hide);
                         });
@@ -1433,7 +1500,7 @@ impl App {
         let recycle: u64 = sel.iter().filter(|c| c.mode == DelMode::Recycle).map(|c| c.size).sum();
         let n_sel = sel.len();
         ui.horizontal(|ui| {
-            ui.label(RichText::new(tr!("bottom.selected", n = n_sel, size = fmt_size(total))).strong().size(16.0));
+            ui.label(RichText::new(tr!("bottom.selected", items = count_items(n_sel), size = fmt_size(total))).strong().size(16.0));
             if recycle > 0 {
                 ui.label(tr!("bottom.recycle_part", size = fmt_size(recycle)));
             }
@@ -1507,7 +1574,7 @@ impl App {
             .default_size([1000.0, 560.0])
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(RichText::new(tr!("confirm.question", n = sel.len(), size = fmt_size(total))).strong().size(17.0));
+                ui.label(RichText::new(tr!("confirm.question", items = count_items(sel.len()), size = fmt_size(total))).strong().size(17.0));
                 ui.label(tr!("confirm.note"));
                 if !self.running_warn.is_empty() {
                     ui.add_space(4.0);
@@ -1533,7 +1600,7 @@ impl App {
                         }
                         let sum: u64 = group.iter().map(|&i| self.cands[i].size).sum();
                         ui.label(
-                            RichText::new(tr!("confirm.group", head = head, n = group.len(), size = fmt_size(sum)))
+                            RichText::new(tr!("confirm.group", head = head, items = count_items(group.len()), size = fmt_size(sum)))
                                 .strong()
                                 .color(if mode == DelMode::Recycle { BLUE } else { RED }),
                         );
@@ -1554,7 +1621,7 @@ impl App {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button(RichText::new(tr!("confirm.go", n = sel.len())).color(RED).strong()).clicked() {
+                    if ui.button(RichText::new(tr!("confirm.go", items = count_items(sel.len()))).color(RED).strong()).clicked() {
                         go = true;
                     }
                     if ui.button(tr!("common.cancel")).clicked() {
@@ -1773,7 +1840,13 @@ impl eframe::App for App {
             self.rebuild_rows();
         }
         egui::TopBottomPanel::top("top").show(ctx, |ui| self.top_panel(ctx, ui));
-        egui::SidePanel::left("nav").resizable(false).exact_width(290.0).show(ctx, |ui| self.sidebar(ui));
+        // The menu gets its own background so it reads apart from the content.
+        let side_fill = if ctx.style().visuals.dark_mode { Color32::from_gray(22) } else { Color32::from_gray(236) };
+        egui::SidePanel::left("nav")
+            .resizable(false)
+            .exact_width(290.0)
+            .frame(egui::Frame::side_top_panel(&ctx.style()).fill(side_fill))
+            .show(ctx, |ui| self.sidebar(ui));
         if matches!(self.tab, Tab::Stage(_) | Tab::Start) {
             egui::TopBottomPanel::bottom("bottom").show(ctx, |ui| self.bottom_bar(ui));
         }

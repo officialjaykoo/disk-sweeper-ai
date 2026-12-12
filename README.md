@@ -24,7 +24,7 @@ cargo build --release
 
 결과물: `C:\disk-sweeper\target\release\disk-sweeper.exe` (단일 파일)
 
-- 아이콘: 원본 로고 `assets\disk-sweeper.png` → `python tools/make_icon.py`(Pillow)로 모서리를 투명하게 한
+- 아이콘: 원본 로고 `assets\disk-sweeper2.png`(이전 로고 `disk-sweeper.png`도 보관) → `python tools/make_icon.py`(Pillow)로 모서리를 투명하게 한
   `assets\icon.ico`(16/24/32/48/64/256)와 `assets\icon.png`를 만듭니다. `build.rs`가 ico를 exe 아이콘으로 넣고,
   png는 창/작업 표시줄 아이콘과 상단 로고로 씁니다. exe 아이콘을 넣으려면 리소스 컴파일러가 필요합니다
   (gnu 툴체인: windres(WinLibs/MinGW), msvc: rc.exe). 없으면 경고만 나오고 아이콘 없이 빌드됩니다.
@@ -43,6 +43,8 @@ cargo build --release
   - `--dry-run` : 흐름은 그대로, 실제로는 아무것도 지우지 않음 (로그에 `dry run` 기록)
   - `--tab start|stage0|stage1|stage2|stage3|info|tree|env|settings|log` : 해당 탭으로 시작
   - `--no-admin-prompt` : 시작 시 관리자 질문을 건너뜀
+  - `--lang ko|en` : 이번 실행만 이 언어로(설정은 바뀌지 않음)
+  - `--theme dark|light` : 이번 실행만 어두운/밝은 테마로
   - `--smoke [--walk] [--top N] [--ai N] [--lang ko|en]` : GUI 없이 스캔 → 단계별 회수 가능 용량/상위 항목 출력
     (삭제 없음, 기본 English)
 
@@ -53,11 +55,13 @@ cargo build --release
 - **오른쪽 내용**: 항목은 카드 한 줄씩. 첫 줄은 이름과 크기(크게), 둘째 줄은 경로와 이유(작게).
   종류 아이콘(캐시, 브라우저, 빌드 산출물, 앱 잔여물, 도구 체인, 임시 파일, 로그, 휴지통, Windows, 큰 파일 —
   [Phosphor](https://phosphoricons.com) 아이콘, egui-phosphor 크레이트에 포함)과 판정 색:
-  **삭제 = 초록, 보류 = 노랑, 유지 = 파랑, 정보 = 회색**. 카드에 마우스를 올리면 대상 경로·파일 수·소유·규칙 판정이 보입니다.
+  **삭제 = 초록, 보류 = 노랑, 유지 = 파랑, 정보 = 회색**. 카드마다 체크 칸·아이콘·이름·판정 배지·크기가 같은 폭의
+  열에 놓여 위아래로 줄이 맞습니다(정보 카드는 체크 칸이 비어 있음). 카드에 마우스를 올리면 대상 경로·파일 수·소유·규칙 판정이 보입니다.
 - **정렬**(Stage 0–3, 정보 전용): 목록 위 `정렬: 이름 · 크기 · 판정 · 분류 · 날짜`. 누를 때마다 내림 ↔ 올림 두 가지만 바뀝니다.
   기본은 크기 큰 순. 처음 누르면 크기·날짜는 큰 것/최근 것부터, 이름·분류는 가나다순, 판정은 삭제 → 보류 → 유지 순.
   같은 값은 크기 큰 순. 단계마다 마지막 정렬을 `data\settings.json`에 기억합니다.
-- 스크린샷: `C:\disk-sweeper\screenshots\`(검토용, git에는 넣지 않음).
+- 스크린샷: `C:\disk-sweeper\screenshots\`(검토용, git에는 넣지 않음). 한국어 밝은 테마는 `01-…08-…`,
+  영어는 `en-…`, 어두운 테마는 `dark-…`.
 
 ## 탭
 

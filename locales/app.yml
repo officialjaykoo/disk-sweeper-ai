@@ -517,8 +517,8 @@ start.info_heading:
   en: "Information only (never deleted here)"
   ko: "정보 전용 (여기서 삭제하지 않음)"
 start.info:
-  en: "%{n} items, %{size}: virtual disks, AI model weights, old installers in Downloads."
-  ko: "%{n}개, %{size}: 가상 디스크, AI 모델 가중치, Downloads의 오래된 설치 파일."
+  en: "%{items}, %{size}: virtual disks, AI model weights, old installers in Downloads."
+  ko: "%{items}, %{size}: 가상 디스크, AI 모델 가중치, Downloads의 오래된 설치 파일."
 start.show_info:
   en: "Show info items"
   ko: "정보 항목 보기"
@@ -688,8 +688,8 @@ menu.forget:
   ko: "내 결정 지우기"
 
 bottom.selected:
-  en: "Selected (all stages): %{n} items, %{size}"
-  ko: "선택(전체 단계): %{n}개, %{size}"
+  en: "Selected (all stages): %{items}, %{size}"
+  ko: "선택(전체 단계): %{items}, %{size}"
 bottom.recycle_part:
   en: "(%{size} of it goes to the Recycle Bin)"
   ko: "(그중 %{size}는 휴지통으로)"
@@ -727,8 +727,8 @@ confirm.title:
   en: "Confirm deletion"
   ko: "삭제 확인"
 confirm.question:
-  en: "Delete these %{n} items (%{size})?"
-  ko: "이 %{n}개 항목(%{size})을 삭제할까요?"
+  en: "Delete these %{items} (%{size})?"
+  ko: "이 %{items} 항목(%{size})을 삭제할까요?"
 confirm.note:
   en: "Files in use are skipped, not failed. A log is written to C:\\disk-sweeper\\logs."
   ko: "사용 중인 파일은 실패가 아니라 건너뜁니다. 로그는 C:\\disk-sweeper\\logs에 저장됩니다."
@@ -751,8 +751,8 @@ confirm.group_recycle:
   en: "Move to the Recycle Bin (recoverable until you empty it)"
   ko: "휴지통으로 이동(비우기 전까지 복구 가능)"
 confirm.group:
-  en: "%{head}: %{n} items, %{size}"
-  ko: "%{head}: %{n}개, %{size}"
+  en: "%{head}: %{items}, %{size}"
+  ko: "%{head}: %{items}, %{size}"
 confirm.stage:
   en: "stage %{n}"
   ko: "stage %{n}"
@@ -760,8 +760,8 @@ confirm.more_paths:
   en: "(+%{n} more paths)"
   ko: "(+경로 %{n}개)"
 confirm.go:
-  en: "Delete %{n} items"
-  ko: "%{n}개 삭제"
+  en: "Delete %{items}"
+  ko: "%{items} 삭제"
 
 progress.title:
   en: "Deleting…"
@@ -938,15 +938,21 @@ top.reclaimable:
 top.reclaimable_hover:
   en: "Recommended items in stages 0–3 (final verdict: delete) that you can tick now."
   ko: "0~3단계에서 지금 체크할 수 있는 권장 항목(최종 판정: 삭제)의 합계입니다."
+common.item_one:
+  en: "%{n} item"
+  ko: "%{n}개"
+common.items:
+  en: "%{n} items"
+  ko: "%{n}개"
 nav.stage_sub:
-  en: "%{size} recommended · %{n} items"
-  ko: "권장 %{size} · %{n}개"
+  en: "%{size} recommended · %{items}"
+  ko: "권장 %{size} · %{items}"
 nav.info:
   en: "Info only"
   ko: "정보 전용"
 nav.info_sub:
-  en: "%{n} items · %{size} · view only"
-  ko: "%{n}개 · %{size} · 보기만"
+  en: "%{items} · %{size} · view only"
+  ko: "%{items} · %{size} · 보기만"
 nav.tools:
   en: "Tools"
   ko: "도구"

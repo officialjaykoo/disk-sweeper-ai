@@ -155,5 +155,7 @@ Let the user answer that dialog. Do not answer it yourself.
 - `cargo test --release`. Every UI string must be in `locales/app.yml` in both `en` and
   `ko` (a test checks this).
 - While testing, never delete real files. Use `--dry-run`, or throwaway folders you made.
-  `DISK_SWEEPER_LOG_DIR` redirects logs.
+  `DISK_SWEEPER_LOG_DIR` redirects logs. `DISK_SWEEPER_INSTANCE=<tag>` gives a test window its own
+  single-instance lock, so it can run beside the user's open window. GUI flags for screenshots:
+  `--dry-run --no-admin-prompt --lang ko|en --theme dark|light`.
 - Commit locally. Do not push.

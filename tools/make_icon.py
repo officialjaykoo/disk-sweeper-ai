@@ -1,4 +1,4 @@
-"""Make the app icons from assets/disk-sweeper.png (the logo).
+"""Make the app icons from the logo (default assets/disk-sweeper2.png, or the path given).
 
 The logo is a rounded square on an opaque black background: the black outside
 the rounded corners is made transparent (flood fill from the image edges, then a
@@ -6,7 +6,7 @@ the rounded corners is made transparent (flood fill from the image edges, then a
   assets/icon.ico  16/24/32/48/64/256 px (exe icon, embedded by build.rs)
   assets/icon.png  256 px (window/taskbar icon and the header logo)
 
-Run: python tools/make_icon.py   (needs Pillow)
+Run: python tools/make_icon.py [logo.png]   (needs Pillow)
 """
 from collections import deque
 from pathlib import Path
@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets" / "disk-sweeper.png"
+SRC = ROOT / "assets" / "disk-sweeper2.png"
 
 
 def transparent_corners(im: Image.Image) -> Image.Image:
@@ -42,7 +42,9 @@ def transparent_corners(im: Image.Image) -> Image.Image:
 
 
 def main() -> None:
-    im = transparent_corners(Image.open(SRC))
+    import sys
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else SRC
+    im = transparent_corners(Image.open(src))
     big = im.resize((256, 256), Image.LANCZOS)
     big.save(ROOT / "assets" / "icon.png")
     im.save(ROOT / "assets" / "icon.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 256)])

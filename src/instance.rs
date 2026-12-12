@@ -39,7 +39,11 @@ pub fn acquire(args: &[String]) -> bool {
 /// Create the mutex and keep its handle for the life of the process.
 fn try_take() -> bool {
     use windows_sys::Win32::System::Threading::CreateMutexW;
-    let name = to_wide(MUTEX);
+    // DISK_SWEEPER_INSTANCE (tests only): a separate lock, so a test window can run beside J's.
+    let name = to_wide(&match std::env::var("DISK_SWEEPER_INSTANCE") {
+        Ok(tag) => format!("{MUTEX}.{tag}"),
+        Err(_) => MUTEX.to_string(),
+    });
     unsafe {
         let h = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
         let err = GetLastError();
